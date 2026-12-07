@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/pt.js"></script>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261207-01">
 
 </head>
 <body>
@@ -860,30 +860,22 @@
   </div>
 
   <div class="form-section section-memoria">
-  <div class="card">
     <div class="sec-title">
       <div class="sec-title-left">
-        <div class="sec-icon">
-          <svg class="ico">
-            <use href="#i-calculator"/>
-          </svg>
-        </div>
+        <span class="sec-icon">
+          <svg class="ico"><use href="#i-gear"/></svg>
+        </span>
         <span class="sec-title-text">Memória de Cálculo</span>
       </div>
-
-      <button class="sec-collapse-btn" onclick="toggleMemoriaCalculo()">
+      <button type="button" class="sec-collapse-btn" onclick="toggleSection(this)"
+              aria-expanded="true" aria-controls="memoria-calculo-log">
         Recolher
       </button>
     </div>
-
-    <div id="memoria-calculo-content">
-      <pre id="memoria-calculo-log"></pre>
-    </div>
+    <div class="card" id="memoria-calculo-log"></div>
   </div>
-</div> 
 </div>
-   
-  
+
 </div><!-- /workspace -->
 </div><!-- /pg-main -->
 
@@ -1120,7 +1112,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=20260406-02"></script>
+<script src="app.js?v=20261207-01"></script>
 
 </body>
 </html>

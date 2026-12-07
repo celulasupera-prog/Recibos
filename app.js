@@ -11,6 +11,7 @@ const DEFAULT_CONFIG_VERBAS = [
   { id:'gratviagem',cod:'588',desc:'GRATIFICAÇÃO VIAGEM',   tipo:'venc', refLabel:'valor', formulaVenc:'ref',                 formulaDesc:'', compoeHE:false, compoeIRRF:true, compoeINSS:true, compoeFGTS:true },
   { id:'almoco',  cod:'448', desc:'ALMOÇO MOTORISTA',       tipo:'venc', refLabel:'valor', formulaVenc:'ref',                 formulaDesc:'', compoeHE:false, compoeIRRF:true, compoeINSS:true, compoeFGTS:true },
 ];
+const ALIQUOTA_FGTS = 8;
 const jsPDF = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : null;
 const LOGIN_REMEMBER_KEY = 'login_remember';
 const LOGIN_REMEMBER_EMAIL_KEY = 'login_remember_email';
@@ -286,7 +287,7 @@ let loginGalaxy = null;
 let feriadosSyncReady = false;
 let feriadosRemoteUnsupported = false;
 let configVerbaDragState = { from: null, over: null, position: null };
-let memoriaCalculo = [];
+const calculoVerbas = new WeakMap();
 
 function getConfigVerbaById(id) {
   return configVerbas.find(c => c.id === id);
@@ -1445,71 +1446,51 @@ function calcBaseFGTSAutomatica() {
 
 function calcDeducaoBaseIRRF(inssVal) {
   const dependentes = parseInt(document.getElementById('f-irrf-dependentes')?.value, 10) || 0;
-  const deducaoDependentes = roundFiscal(dependentes * 189.59);
+  const valorPorDependente = 189.59;
+  const deducaoDependentes = roundFiscal(dependentes * valorPorDependente);
   const deducaoLegal = roundFiscal((inssVal || 0) + deducaoDependentes);
-  return roundFiscal(Math.max(607.20, deducaoLegal));
+  const simplificado = 607.20;
+  return {
+    dependentes, valorPorDependente, deducaoDependentes, deducaoLegal, simplificado,
+    valor: roundFiscal(Math.max(simplificado, deducaoLegal))
+  };
 }
 
 function calcINSSPorTipoFolha(base) {
   const baseCalc = Math.max(parseN(base), 0);
 
   if (getTipoFolhaKey() === 'prolabore') {
-  const teto = 8475.55;
-  const baseLimitada = Math.min(baseCalc, teto);
-
-  return {
-    aliq: 11,
-    deducao: 0,
-    valor: roundFiscal(baseLimitada * 0.11)
-  };
-}
+    const baseLimitada = Math.min(baseCalc, 8475.55);
+    return {
+      aliq: 11,
+      valor: roundFiscal(baseLimitada * 0.11),
+      baseLimitada,
+      faixas: [{ base: baseLimitada, aliq: 11, valor: baseLimitada * 0.11 }]
+    };
+  }
 
   return calcINSSProgressivo(baseCalc);
 }
 
 function calcINSSProgressivo(base) {
-  const baseCalc = Math.max(parseN(base), 0);
-  const teto = 8475.55;
+  const [faixa1, faixa2, faixa3, teto] = [1621.00, 2902.84, 4354.27, 8475.55];
+  const baseLimitada = Math.min(Math.max(parseN(base), 0), teto);
+  const faixas = [
+    { inicio: 0, fim: faixa1, aliq: 7.5 },
+    { inicio: faixa1, fim: faixa2, aliq: 9 },
+    { inicio: faixa2, fim: faixa3, aliq: 12 },
+    { inicio: faixa3, fim: teto, aliq: 14 }
+  ].filter(faixa => baseLimitada > faixa.inicio)
+    .map(({ inicio, fim, aliq }) => {
+      const baseFaixa = Math.min(baseLimitada, fim) - inicio;
+      return { base: baseFaixa, aliq, valor: baseFaixa * (aliq / 100) };
+    });
 
-  if (baseCalc === 0) return { aliq: 0, deducao: 0, valor: 0 };
-
-  const baseLimitada = Math.min(baseCalc, teto);
-
-  // Cálculo progressivo por faixa (sem arredondamento intermediário)
-  let inss = 0;
-  let faixaAnterior = 0;
-
-  // Faixa 1: até 1.621,00 → 7,5%
-  if (baseLimitada > 0) {
-    const limiteF1 = Math.min(baseLimitada, 1621.00);
-    inss += (limiteF1 - faixaAnterior) * 0.075;
-    faixaAnterior = 1621.00;
-  }
-
-  // Faixa 2: 1.621,01 até 2.902,84 → 9%
-  if (baseLimitada > 1621.00) {
-    const limiteF2 = Math.min(baseLimitada, 2902.84);
-    inss += (limiteF2 - faixaAnterior) * 0.09;
-    faixaAnterior = 2902.84;
-  }
-
-  // Faixa 3: 2.902,85 até 4.354,27 → 12%
-  if (baseLimitada > 2902.84) {
-    const limiteF3 = Math.min(baseLimitada, 4354.27);
-    inss += (limiteF3 - faixaAnterior) * 0.12;
-    faixaAnterior = 4354.27;
-  }
-
-  // Faixa 4: 4.354,28 até 8.475,55 → 14%
-  if (baseLimitada > 4354.27) {
-    inss += (baseLimitada - faixaAnterior) * 0.14;
-  }
-
-  // arredonda apenas no final
-  const valor = roundFiscal(Math.max(inss, 0));
+  // As parcelas entram na soma sem arredondamento intermediário.
+  const valor = roundFiscal(faixas.reduce((total, faixa) => total + faixa.valor, 0));
   const aliq = baseLimitada > 0 ? roundFiscal((valor / baseLimitada) * 100) : 0;
 
-  return { aliq, deducao: 0, valor };
+  return { aliq, valor, baseLimitada, faixas };
 }
 
 function saveFeriadosConfigLocal() {
@@ -1723,8 +1704,6 @@ function applyAutoDiasHE() {
 // ── CALC ──
 function calc() {
 
-  memoriaCalculo = [];
-  
   ensureFixedVerbas();
   
   const sal = parseN(document.getElementById('f-sal').value) || 0;
@@ -1737,134 +1716,56 @@ function calc() {
   }
 
   const salDia = diasMes > 0 ? sal / diasMes : 0;
-  const salHora = sal / 220;
+  const salHora = sal / (configParams.horasMes || 220);
   const valDias = salDia * diasLimitados;
 
   document.getElementById('f-saldia').value = fmtN(salDia);
   document.getElementById('f-salhora').value = fmtN(salHora);
   document.getElementById('f-valdias').value = fmtN(valDias);
 
-  // recalc auto verbas
-  verbas.forEach(v => {
-    if (v.auto && v.autoType !== 'dsrhe') {
-      const r = calcVerba(v, sal, salDia, salHora, valDias);
-      v.venc = roundFiscal(r.venc);
-      v.desc2 = roundFiscal(r.desc || 0);
-    }
-  });
-  
-  verbas.forEach(v => {
-    if (v.auto && v.autoType === 'dsrhe') {
-      const r = calcVerba(v, sal, salDia, salHora, valDias);
-      v.venc = roundFiscal(r.venc);
-      v.desc2 = roundFiscal(r.desc || 0);
-    }
-  });
+  // O DSR usa os valores das horas extras já calculados na primeira passagem.
+  const automaticas = verbas.filter(v => v.auto);
+  const recalcular = v => {
+    const resultado = calcVerba(v, sal, salDia, valDias);
+    v.venc = roundFiscal(resultado.venc);
+    v.desc2 = roundFiscal(resultado.desc || 0);
+    calculoVerbas.set(v, resultado.detalhes);
+  };
+  automaticas.filter(v => v.autoType !== 'dsrhe').forEach(recalcular);
+  automaticas.filter(v => v.autoType === 'dsrhe').forEach(recalcular);
 
-  // totals
-  const verbasTotais = getVerbasParaTotais();
-  let totVenc = verbasTotais.reduce((s,v) => s + (v.venc||0), 0);
-  let totDesc = verbasTotais.reduce((s,v) => s + (v.desc2||0), 0);
-
-  // INSS
-  const inssBase = calcBaseINSSAutomatica();
-  let inssVal = 0;
-  if (encs.inss) {
-    const inssManual = parseFloat(document.getElementById('f-inss-manual').value);
-    if (!isNaN(inssManual)) {
-      inssVal = roundFiscal(inssManual);
-      const inssAuto = calcINSSPorTipoFolha(inssBase);
-      document.getElementById('f-inss-aliq').value = fmtN(inssAuto.aliq);
-    } else {
-      const inssAuto = calcINSSPorTipoFolha(inssBase);
-      inssVal = inssAuto.valor;
-      document.getElementById('f-inss-aliq').value = fmtN(inssAuto.aliq);
-    }
-    document.getElementById('f-inss-val').value = fmtN(inssVal);
-    totDesc += inssVal;
-  } else {
-    document.getElementById('f-inss-aliq').value = '';
-  }
-
-  // FGTS
-  let fgtsBase = calcBaseFGTSAutomatica();
-  let fgtsVal = 0;
-  if (encs.fgts) {
-    const fb = parseFloat(document.getElementById('f-fgts-base').value);
-    fgtsBase = isNaN(fb) ? calcBaseFGTSAutomatica() : fb;
-    fgtsVal = roundFiscal(fgtsBase * 0.08);
-    document.getElementById('f-fgts-val').value = fmtN(fgtsVal);
-  }
-
-  // IRRF
-  const deducaoBaseIRRF = calcDeducaoBaseIRRF(inssVal);
-  let irrfBase = calcBaseIRRFAutomatica(deducaoBaseIRRF);
-  const irrfBaseReducao = calcBaseIRRFBruta();
-  let irrfVal = 0, irrfFaixa = 0;
-  if (encs.irrf) {
-    const ib = parseFloat(document.getElementById('f-irrf-base').value);
-    irrfBase = isNaN(ib) ? irrfBase : ib;
-    const r = calcIRRF(irrfBase, irrfBaseReducao);
-    irrfVal = r.val; irrfFaixa = r.aliq;
-    document.getElementById('f-irrf-faixa').value = irrfFaixa + '%';
-    document.getElementById('f-irrf-val').value = fmtN(irrfVal);
-    document.getElementById('f-irrf-deducao').value = fmtN(deducaoBaseIRRF);
-    totDesc += irrfVal;
-  } else {
-    document.getElementById('f-irrf-deducao').value = fmtN(deducaoBaseIRRF);
-  }
-
-  const liq = totVenc - totDesc;
-
-  document.getElementById('t-venc').textContent = fmtBRL(totVenc);
-  document.getElementById('t-desc').textContent = fmtBRL(totDesc);
-  document.getElementById('t-liq').textContent = fmtBRL(liq);
-  document.getElementById('t-salbase').textContent = fmtBRL(sal);
-  document.getElementById('t-salinss').textContent = fmtBRL(inssBase);
-  document.getElementById('t-basefgts').textContent = fmtBRL(encs.fgts ? fgtsBase : totVenc);
-  document.getElementById('t-fgts').textContent = fmtBRL(fgtsVal);
-  document.getElementById('t-baseirrf').textContent = fmtBRL(irrfBase);
-  document.getElementById('t-faixairrf').textContent = encs.irrf ? irrfFaixa + '%' : '—';
-
-  // renderVerbasList primeiro para salvar valores do DOM no array
-  // depois renderPreview que lê do array já atualizado
   renderVerbasList();
   renderPreview();
-  renderMemoriaCalculo();
 }
 
 function calcIRRF(base, baseReducao = base) {
   const baseCalc = Math.max(roundFiscal(base), 0);
   const baseReducaoCalc = Math.max(roundFiscal(baseReducao), 0);
   let aliq = 0;
-  let valBase = 0;
+  let parcelaDeduzir = 0;
 
-  if (baseCalc <= 2428.80) {
-    aliq = 0;
-    valBase = 0;
-  } else if (baseCalc <= 2826.65) {
-    aliq = 7.5;
-    valBase = (baseCalc * 0.075) - 182.16;
-  } else if (baseCalc <= 3751.05) {
-    aliq = 15;
-    valBase = (baseCalc * 0.15) - 394.16;
-  } else if (baseCalc <= 4664.68) {
-    aliq = 22.5;
-    valBase = (baseCalc * 0.225) - 675.49;
-  } else {
+  if (baseCalc > 4664.68) {
     aliq = 27.5;
-    valBase = (baseCalc * 0.275) - 908.73;
+    parcelaDeduzir = 908.73;
+  } else if (baseCalc > 3751.05) {
+    aliq = 22.5;
+    parcelaDeduzir = 675.49;
+  } else if (baseCalc > 2826.65) {
+    aliq = 15;
+    parcelaDeduzir = 394.16;
+  } else if (baseCalc > 2428.80) {
+    aliq = 7.5;
+    parcelaDeduzir = 182.16;
   }
 
-  valBase = Math.max(roundFiscal(valBase), 0);
+  const valBase = Math.max(roundFiscal(baseCalc * (aliq / 100) - parcelaDeduzir), 0);
+  const resultado = { aliq, parcelaDeduzir, valBase, baseCalc, baseReducaoCalc };
 
-  // Regras 2026: isenção até R$ 5.000 e redução para R$ 5.000,01 até R$ 7.350,00.
-  if (baseReducaoCalc <= 5000) return { aliq, valBase, reducao: valBase, val: 0 };
-  if (baseReducaoCalc > 7350) return { aliq, valBase, reducao: 0, val: valBase };
+  if (baseReducaoCalc <= 5000) return { ...resultado, reducao: valBase, val: 0 };
+  if (baseReducaoCalc > 7350) return { ...resultado, reducao: 0, val: valBase };
 
   const reducao = Math.max(roundFiscal(978.62 - (0.133145 * baseReducaoCalc)), 0);
-  const valorFinal = Math.max(roundFiscal(valBase - reducao), 0);
-  return { aliq, valBase, reducao, val: valorFinal };
+  return { ...resultado, reducao, val: Math.max(roundFiscal(valBase - reducao), 0) };
 }
 
 // ── VERBAS ──
@@ -1881,8 +1782,6 @@ function addVerbaDiasNormais() {
 }
 
 function quickAdd(type) {
-  const sal = parseN(document.getElementById('f-sal').value) || 0;
-  const salHora = sal / 220;
   let v = { id: Date.now(), auto: false, tipo:'venc', venc:0, desc2:0, ref:'', incideIRRF:true, incideINSS:true, incideFGTS:true, exibirNoRecibo:true };
   switch(type) {
     case 'he50':
@@ -1961,7 +1860,6 @@ function updateVerba(id, field, val) {
     return;
   } else if (field === 'incideIRRF') {
     v.incideIRRF = !!val;
-    calcTotaisOnly();
     renderPreview();
 
   } else if (field === 'exibirNoRecibo') {
@@ -1981,45 +1879,6 @@ function finalizeVerbaRef(id, val) {
   if (isVerbaHoraExtra(v)) v.ref = formatHoraRefDisplay(val);
   else v.ref = val;
   calc();
-}
-
-function calcTotaisOnly() {
-  const sal = parseN(document.getElementById('f-sal').value)||0;
-  const diasMes = parseFloat(document.getElementById('f-diasmes').value)||30;
-  const dias = parseFloat(document.getElementById('f-dias').value)||0;
-  const salDia = sal/diasMes, salHora = sal/220;
-
-  const verbasTotais = getVerbasParaTotais();
-  let totVenc = verbasTotais.reduce((s,v)=>s+(v.venc||0),0);
-  let totDesc = verbasTotais.reduce((s,v)=>s+(v.desc2||0),0);
-
-  const inssBase = calcBaseINSSAutomatica();
-  let inssVal=0;
-  if(encs.inss){
-    const manual=parseFloat(document.getElementById('f-inss-manual').value);
-    if(!isNaN(manual)) inssVal=roundFiscal(manual);
-    else inssVal=calcINSSPorTipoFolha(inssBase).valor;
-    totDesc+=inssVal;
-  }
-  let fgtsBase=calcBaseFGTSAutomatica(), fgtsVal=0;
-  if(encs.fgts){const fb=parseFloat(document.getElementById('f-fgts-base').value);fgtsBase=isNaN(fb)?calcBaseFGTSAutomatica():fb;fgtsVal=roundFiscal(fgtsBase*0.08);}
-  const deducaoBaseIRRF=calcDeducaoBaseIRRF(inssVal);
-  if (document.getElementById('f-irrf-deducao')) {
-    document.getElementById('f-irrf-deducao').value = fmtN(deducaoBaseIRRF);
-  }
-  let irrfBase=calcBaseIRRFAutomatica(deducaoBaseIRRF), irrfVal=0, irrfFaixa=0;
-  if(encs.irrf){const ib=parseFloat(document.getElementById('f-irrf-base').value);irrfBase=isNaN(ib)?irrfBase:ib;const r=calcIRRF(irrfBase, calcBaseIRRFBruta());irrfVal=r.val;irrfFaixa=r.aliq;totDesc+=irrfVal;}
-
-  const liq = totVenc - totDesc;
-  document.getElementById('t-venc').textContent = fmtBRL(totVenc);
-  document.getElementById('t-desc').textContent = fmtBRL(totDesc);
-  document.getElementById('t-liq').textContent = fmtBRL(liq);
-  document.getElementById('t-salbase').textContent = fmtBRL(sal);
-  document.getElementById('t-salinss').textContent = fmtBRL(inssBase);
-  document.getElementById('t-basefgts').textContent = fmtBRL(encs.fgts?fgtsBase:totVenc);
-  document.getElementById('t-fgts').textContent = fmtBRL(fgtsVal);
-  document.getElementById('t-baseirrf').textContent = fmtBRL(irrfBase);
-  document.getElementById('t-faixairrf').textContent = encs.irrf?irrfFaixa+'%':'—';
 }
 
 function renderVerbasList() {
@@ -2115,13 +1974,18 @@ function escHtml(s){
 }
 
 // ── DATA ──
+function lerValorOpcional(id) {
+  const valor = parseFloat(document.getElementById(id)?.value);
+  return Number.isFinite(valor) ? valor : null;
+}
+
 function getData() {
   const sal = parseN(document.getElementById('f-sal').value)||0;
   const diasMes = parseFloat(document.getElementById('f-diasmes').value)||30;
   const dias = parseFloat(document.getElementById('f-dias').value)||0;
   const diasUteis = parseFloat(document.getElementById('f-diasuteis').value)||0;
   const diasDSR = parseFloat(document.getElementById('f-diasdsr').value)||0;
-  const salDia = sal/diasMes, salHora = sal/220, valDias = salDia*dias;
+  const salDia = sal / diasMes, salHora = sal / (configParams.horasMes || 220), valDias = salDia * dias;
 
   const verbasTotais = getVerbasParaTotais();
   let totVenc = verbasTotais.reduce((s,v)=>s+(v.venc||0),0);
@@ -2129,18 +1993,22 @@ function getData() {
 
   const inssBase = calcBaseINSSAutomatica();
   const inssAuto = calcINSSPorTipoFolha(inssBase);
-  const inssAliqCampo = parseN(document.getElementById('f-inss-aliq')?.value);
-  let inssAliq = inssAliqCampo > 0 ? inssAliqCampo : inssAuto.aliq;
-  let inssVal=0, fgtsBase=calcBaseFGTSAutomatica(), fgtsVal=0, irrfBase=0, irrfVal=0, irrfFaixa=0;
-  if(encs.inss){
-    const manual=parseFloat(document.getElementById('f-inss-manual').value);
-    if(!isNaN(manual)) inssVal=roundFiscal(manual);
-    else inssVal=inssAuto.valor;
-    totDesc+=inssVal;
-  }
-  if(encs.fgts){const fb=parseFloat(document.getElementById('f-fgts-base').value);fgtsBase=isNaN(fb)?calcBaseFGTSAutomatica():fb;fgtsVal=roundFiscal(fgtsBase*0.08);}
-  const deducaoBaseIRRF=calcDeducaoBaseIRRF(inssVal);
-  if(encs.irrf){const ib=parseFloat(document.getElementById('f-irrf-base').value);irrfBase=isNaN(ib)?calcBaseIRRFAutomatica(deducaoBaseIRRF):ib;const r=calcIRRF(irrfBase, calcBaseIRRFBruta());irrfVal=r.val;irrfFaixa=r.aliq;totDesc+=irrfVal;}
+  const inssManual = lerValorOpcional('f-inss-manual');
+  const inssVal = encs.inss ? roundFiscal(inssManual ?? inssAuto.valor) : 0;
+  totDesc += inssVal;
+
+  const fgtsBaseManual = lerValorOpcional('f-fgts-base');
+  const fgtsBase = encs.fgts && fgtsBaseManual !== null ? fgtsBaseManual : calcBaseFGTSAutomatica();
+  const fgtsVal = encs.fgts ? roundFiscal(fgtsBase * (ALIQUOTA_FGTS / 100)) : 0;
+
+  const deducaoIRRF = calcDeducaoBaseIRRF(inssVal);
+  const irrfBaseManual = lerValorOpcional('f-irrf-base');
+  const irrfBaseBruta = calcBaseIRRFBruta();
+  const irrfBaseAuto = calcBaseIRRFAutomatica(deducaoIRRF.valor);
+  const irrfBase = encs.irrf ? irrfBaseManual ?? irrfBaseAuto : 0;
+  const irrf = encs.irrf ? { ...calcIRRF(irrfBase, irrfBaseBruta), baseBruta: irrfBaseBruta } : null;
+  const irrfVal = irrf?.val ?? 0;
+  totDesc += irrfVal;
 
   const comp = document.getElementById('f-comp').value;
   const compFmt = comp ? (() => { const [y,m]=comp.split('-'); const meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro']; return meses[parseInt(m)-1]+' de '+y; })() : '';
@@ -2167,7 +2035,9 @@ function getData() {
     sal, dias, diasMes, diasUteis, diasDSR, salDia, salHora, valDias,
     verbas: verbas.map(v=>({...v})),
     totVenc, totDesc, liq: totVenc-totDesc,
-    inssBase, inssAliq, inssVal, fgtsBase, fgtsVal, irrfBase, irrfVal, irrfFaixa,
+    inssBase, inssAliq: inssAuto.aliq, inssVal, fgtsBase, fgtsVal, irrfBase, irrfVal,
+    irrfFaixa: irrf?.aliq ?? 0,
+    calculo: { inssManual, inssAuto, fgtsBaseManual, deducaoIRRF, irrfBaseManual, irrfBaseAuto, irrf },
     encs: {...encs},
     savedAt: new Date().toISOString()
   };
@@ -2818,8 +2688,9 @@ function renderPreview() {
   syncDOMtoVerbas();
   const d = getData();
 
+  atualizarTotaisCalculo(d);
+  renderMemoriaCalculo(d);
   const reciboDoc = document.getElementById('recibo-doc');
-  
 
   if (getTipoFolhaKey(d.folha) === 'ferias') {
     feriasPreviewDocs = getFeriasPreviewDocs(d);
@@ -4162,17 +4033,20 @@ function renderHist() {
 function loadRec(id) {
   const h = hist.find(x=>x.id==id); if(!h) return;
   editId = h.id;
-  const setV = (el,v) => { const e=document.getElementById(el); if(e) e.value=v||''; };
+  const setV = (el,v) => { const e=document.getElementById(el); if(e) e.value=v??''; };
   setV('f-emp',h.emp); setV('f-cnpj',h.cnpj);
   setV('f-func',h.func); setV('f-cargo',h.cargo);
+  setV('f-cidade', h.cidade);
+  setV('f-admissao', '');
+  setV('f-inss-manual', h.calculo?.inssManual);
+  setV('f-fgts-base', h.calculo?.fgtsBaseManual);
+  setV('f-irrf-base', h.calculo?.irrfBaseManual);
+  const deducao = getTipoFolhaKey(h.folha) === 'ferias' ? h.ferias?.calculo?.deducaoIRRF : h.calculo?.deducaoIRRF;
+  setV('f-irrf-dependentes', deducao?.dependentes);
   setV('f-sal',h.sal); setV('f-dias',h.dias); setV('f-diasmes',h.diasMes);
   formatCurrencyField(document.getElementById('f-sal'));
   setV('f-diasuteis',h.diasUteis);
   setV('f-diasdsr',h.diasDSR);
-  document.getElementById('f-periodo-parcial').checked = !!h.periodoParcial;
-  setV('f-periodo-inicio', h.periodoInicio || 1);
-  setV('f-periodo-fim', h.periodoFim || h.diasMes || 31);
-  togglePeriodoParcial();
 
   if(h.comp) {
     const meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -4203,7 +4077,8 @@ function loadRec(id) {
   document.getElementById('f-periodo-parcial').checked = !!h.periodoParcial;
   setV('f-periodo-inicio', inicioCompat || inicioMes);
   setV('f-periodo-fim', fimCompat || fimMes);
-  togglePeriodoParcial();
+  document.getElementById('f-periodo-parcial-wrap').style.display = h.periodoParcial ? 'grid' : 'none';
+  getPeriodoCompetenciaSelecionada();
 
   document.getElementById('f-tipo').value = h.tipo||'Mensalista';
   document.getElementById('f-folha').value = h.folha||'Folha Mensal';
@@ -4217,20 +4092,48 @@ function loadRec(id) {
     badge.className='toggle-badge '+(encs[k]?'on':'off');
   });
 
- showMain();
-
-setTimeout(() => {
   applyTipoFolha();
-
-  if (getTipoFolhaKey(document.getElementById('f-folha')?.value) === 'ferias') {
+  if (getTipoFolhaKey(h.folha) === 'ferias') {
     carregarCamposFeriasDoHistorico(h.ferias || {});
   }
-
-  calc();
-}, 0);
+  showMain();
 }
 
-function pdfRec(id){ loadRec(id); setTimeout(gerarPDF,200); }
+function carregarCamposFeriasDoHistorico(f) {
+  const valores = {
+    'aq-ini': f.aqIni, 'aq-fim': f.aqFim, 'gozo-ini': f.gozoIni, 'gozo-fim': f.gozoFim,
+    'abono-ini': f.abonoIni, 'abono-fim': f.abonoFim, aviso: f.dataAviso, recibo: f.dataRecibo,
+    carteira: f.carteira, serie: f.serie, faltas: f.faltas, 'media-horas': f.mediaHoras,
+    'media-valores': f.mediaValores, outras: f.outras, 'sal-familia': f.salarioFamilia
+  };
+  const campo = nome => document.getElementById(`f-ferias-${nome}`);
+  for (const [nome, valor] of Object.entries(valores)) {
+    campo(nome).value = valor ?? '';
+  }
+  ['media-horas', 'media-valores', 'outras', 'sal-familia'].forEach(nome => formatCurrencyField(campo(nome)));
+  campo('descontar-inss').checked = f.descontarINSSFerias !== false;
+  campo('descontar-irrf').checked = f.descontarIRRFFerias !== false;
+  campo('tem-abono').checked = !!f.temAbono;
+  toggleFeriasAbono();
+
+  const restaurarPeriodo = (picker, nome, inicio, fim, datas) => {
+    picker?.setDate(datas.map(inputDateToDate).filter(Boolean), false);
+    campo(nome).value = [inicio, fim].filter(Boolean).map(formatDateBRFromInput).join(' até ');
+  };
+  feriasRangePicker?.set('minDate', null);
+  feriasRangePicker?.set('maxDate', null);
+  restaurarPeriodo(feriasAquisitivoPicker, 'aq-range', f.aqIni, f.aqFim, [f.aqIni]);
+  restaurarPeriodo(feriasRangePicker, 'range', f.gozoIni, f.gozoFim, [f.gozoIni, f.gozoFim]);
+  if (f.temAbono) {
+    restaurarPeriodo(feriasAbonoPicker, 'abono-range', f.abonoIni, f.abonoFim, [f.abonoIni, f.abonoFim]);
+  }
+  atualizarPeriodoConcessivoFerias();
+}
+
+function pdfRec(id) {
+  loadRec(id);
+  setTimeout(gerarPDF, 200);
+}
 
 async function delRec(id){
   if(!confirm('Excluir este recibo?')) return;
@@ -4272,7 +4175,8 @@ function novoRecibo() {
     b.textContent='Desativado'; b.className='toggle-badge off';
   });
   ensureFixedVerbas();
-  calc();
+  if (getTipoFolhaKey() === 'ferias') carregarCamposFeriasDoHistorico({});
+  else calc();
   showMain();
 }
 
@@ -4286,37 +4190,193 @@ function toast(msg, type='') {
   setTimeout(()=>t.classList.remove('show'),2800);
 }
 
-function addMemoriaCalculo(titulo, detalhes) {
-  memoriaCalculo.push({
-    titulo,
-    detalhes
-  });
+function fmtMemoriaNumero(valor) {
+  return valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
 }
 
-function renderMemoriaCalculo() {
-  const box = document.getElementById('memoria-calculo-log');
-
-  if (!box) return;
-
-  if (!memoriaCalculo.length) {
-    box.textContent = 'Nenhuma memória de cálculo disponível.';
-    return;
+function atualizarTotaisCalculo(d) {
+  const f = getTipoFolhaKey(d.folha) === 'ferias' ? d.ferias : null;
+  const irrf = f ? f.calculo.irrf : d.calculo.irrf;
+  const deducaoIRRF = f ? f.calculo.deducaoIRRF : d.calculo.deducaoIRRF;
+  const totais = {
+    't-venc': fmtBRL(f?.totalProventos ?? d.totVenc),
+    't-desc': fmtBRL(f?.totalDescontos ?? d.totDesc),
+    't-liq': fmtBRL(f?.liquido ?? d.liq),
+    't-salbase': fmtBRL(d.sal),
+    't-salinss': fmtBRL(f?.totalProventos ?? d.inssBase),
+    't-basefgts': f ? '—' : fmtBRL(d.encs.fgts ? d.fgtsBase : d.totVenc),
+    't-fgts': f ? '—' : fmtBRL(d.fgtsVal),
+    't-baseirrf': fmtBRL(irrf?.baseCalc ?? (f ? 0 : d.calculo.irrfBaseAuto)),
+    't-faixairrf': irrf ? `${irrf.aliq}%` : '—'
+  };
+  for (const [id, valor] of Object.entries(totais)) {
+    document.getElementById(id).textContent = valor;
   }
 
-  box.textContent = memoriaCalculo.map(item => {
-    return `${item.titulo}
---------------------------------
-${item.detalhes}
+  const campos = {
+    'f-inss-aliq': d.encs.inss ? fmtN(d.inssAliq) : '',
+    'f-inss-val': d.encs.inss ? fmtN(d.inssVal) : '',
+    'f-fgts-val': d.encs.fgts ? fmtN(d.fgtsVal) : '',
+    'f-irrf-faixa': irrf ? `${irrf.aliq}%` : '',
+    'f-irrf-val': irrf ? fmtN(irrf.val) : '',
+    'f-irrf-deducao': fmtN(deducaoIRRF.valor)
+  };
+  for (const [id, valor] of Object.entries(campos)) {
+    document.getElementById(id).value = valor;
+  }
+}
 
-`;
-  }).join('');
+function detalharINSS(base, calculo, manual = null) {
+  if (!calculo) return ['Desativado.'];
+  if (manual !== null) return [`Base do INSS: ${fmtBRL(base)}`, `Desconto informado manualmente: ${fmtBRL(roundFiscal(manual))}`];
+
+  return [
+    `Base do INSS: ${fmtBRL(base)}`,
+    `Base aplicada após o teto e o limite mínimo de zero: ${fmtBRL(calculo.baseLimitada)}`,
+    ...calculo.faixas.map(faixa => `${fmtBRL(faixa.base)} × ${fmtN(faixa.aliq)}% = ${fmtMemoriaNumero(faixa.valor)}`),
+    `Desconto de INSS (arredondado após somar as parcelas): ${fmtBRL(calculo.valor)}`
+  ];
+}
+
+function detalharIRRF({ baseBruta, baseReducao, inssVal, deducao, manual, calculo }) {
+  if (!calculo) return ['Desativado.'];
+
+  const linhas = [`Base tributável antes das deduções: ${fmtBRL(baseBruta)}`];
+  if (manual !== null && manual !== undefined) {
+    linhas.push(`Base informada manualmente: ${fmtBRL(manual)}`);
+  } else {
+    linhas.push(
+      `Dedução por dependentes: ${deducao.dependentes} × ${fmtBRL(deducao.valorPorDependente)} = ${fmtBRL(deducao.deducaoDependentes)}`,
+      `Deduções legais: ${fmtBRL(inssVal)} de INSS + ${fmtBRL(deducao.deducaoDependentes)} de dependentes = ${fmtBRL(deducao.deducaoLegal)}`,
+      `Desconto simplificado: ${fmtBRL(deducao.simplificado)}`,
+      `Dedução aplicada (maior valor): ${fmtBRL(deducao.valor)}`,
+      `Base automática: ${fmtBRL(baseBruta)} − ${fmtBRL(deducao.valor)}, com mínimo de zero`
+    );
+  }
+
+  linhas.push(
+    `Base usada na tabela: ${fmtBRL(calculo.baseCalc)}`,
+    `Imposto pela tabela: ${fmtBRL(calculo.baseCalc)} × ${fmtN(calculo.aliq)}% − ${fmtBRL(calculo.parcelaDeduzir)} = ${fmtBRL(calculo.valBase)}`,
+    `Base da redução de 2026: ${fmtBRL(baseReducao)}`
+  );
+  if (calculo.baseReducaoCalc <= 5000) {
+    linhas.push(`Redução integral do imposto pela tabela: ${fmtBRL(calculo.reducao)}`);
+  } else if (calculo.baseReducaoCalc <= 7350) {
+    linhas.push(`Redução: 978,62 − (0,133145 × ${fmtBRL(calculo.baseReducaoCalc)}) = ${fmtBRL(calculo.reducao)}`);
+  } else {
+    linhas.push('Redução: R$ 0,00 para base acima de R$ 7.350,00.');
+  }
+  linhas.push(`Desconto de IRRF: ${fmtBRL(calculo.valBase)} − ${fmtBRL(calculo.reducao)}, com mínimo de zero = ${fmtBRL(calculo.val)}`);
+  return linhas;
+}
+
+function detalharFechamento(bruto, descontos, liquido) {
+  return [
+    `Total de proventos: ${fmtBRL(bruto)}`,
+    `Total de descontos: ${fmtBRL(descontos)}`,
+    `Líquido: ${fmtBRL(bruto)} − ${fmtBRL(descontos)} = ${fmtBRL(liquido)}`
+  ];
+}
+
+function detalharFerias(f) {
+  const { gozo, venda, abonoValido, inss, deducaoIRRF, irrf } = f.calculo;
+  const proporcional = parcelas => parcelas.map(p =>
+    `${formatDateBRFromInput(p.inicio)} a ${formatDateBRFromInput(p.fim)}: ${fmtBRL(f.totalBase)} ÷ ${p.diasNoMes} × ${p.diasTrecho} dia(s) = ${fmtMemoriaNumero(p.valor)}`
+  );
+  const abono = [];
+  if (f.temAbono) {
+    abono.push(['Abono pecuniário', venda.parcelas.length ? [
+      ...proporcional(venda.parcelas),
+      `Abono (arredondado após somar os meses): ${fmtBRL(f.abono)}`,
+      `Terço do abono: ${fmtBRL(f.abono)} ÷ 3 = ${fmtBRL(f.tercoAbono)}`
+    ] : [abonoValido ? 'Selecione as datas do abono.' : 'O período de abono se sobrepõe ao gozo.']]);
+  }
+
+  return [
+    ['Base de férias', [
+      `Faltas injustificadas: ${f.faltas} · Dias de direito: ${f.diasDireitoFerias}`,
+      `Salário base (${fmtBRL(f.salarioBase)}) + média de horas (${fmtBRL(f.mediaHoras)}) + média de valores (${fmtBRL(f.mediaValores)}) + outras vantagens (${fmtBRL(f.outras)}) = ${fmtBRL(f.totalBase)}`
+    ]],
+    ['Gozo de férias', gozo.parcelas.length ? [
+      ...proporcional(gozo.parcelas),
+      `Férias (arredondadas após somar os meses): ${fmtBRL(f.ferias)}`,
+      `Terço de férias: ${fmtBRL(f.ferias)} ÷ 3 = ${fmtBRL(f.tercoFerias)}`
+    ] : ['Selecione as datas de início e fim do gozo.']],
+    ...abono,
+    ['INSS', detalharINSS(f.totalProventos, inss)],
+    ['IRRF', detalharIRRF({
+      baseBruta: f.totalProventos - f.salarioFamilia, baseReducao: f.totalProventos,
+      inssVal: f.inssVal, deducao: deducaoIRRF, calculo: irrf
+    })],
+    ['Fechamento', [
+      `Férias (${fmtBRL(f.ferias)}) + terço (${fmtBRL(f.tercoFerias)}) + abono (${fmtBRL(f.abono)}) + terço do abono (${fmtBRL(f.tercoAbono)}) + salário-família (${fmtBRL(f.salarioFamilia)})`,
+      ...detalharFechamento(f.totalProventos, f.totalDescontos, f.liquido)
+    ]]
+  ];
+}
+
+function detalharFolha(d) {
+  const { inssManual, inssAuto, fgtsBaseManual, deducaoIRRF, irrfBaseManual, irrf } = d.calculo;
+  const lancamentos = getVerbasOrdenadasParaExibicao(verbas)
+    .filter(v => v.venc || getValorDescontoVerba(v))
+    .map(v => {
+      const titulo = [v.cod, v.desc].filter(Boolean).join(' · ') || 'Rubrica sem descrição';
+      const detalhes = v.auto ? calculoVerbas.get(v) || [] : ['Lançamento manual'];
+      const desconto = getValorDescontoVerba(v);
+      const incidencias = [
+        ['INSS', verbaIncideINSS(v)], ['FGTS', verbaIncideFGTS(v)], ['IRRF', verbaIncideIRRF(v)]
+      ].filter(([, incide]) => incide).map(([encargo]) => encargo);
+
+      return [titulo, [
+        ...detalhes,
+        ...(v.venc ? [`Vencimento: ${fmtBRL(v.venc)}`] : []),
+        ...(desconto ? [`Desconto: ${fmtBRL(desconto)}`] : []),
+        ...(verbaContaNosTotais(v)
+          ? [`Compõe a base de: ${v.venc && incidencias.length ? incidencias.join(', ') : 'nenhum encargo'}`]
+          : ['Oculta no recibo e excluída dos totais e das bases.'])
+      ]];
+    });
+
+  return [
+    ['Base de cálculo', [
+      `Salário base: ${fmtBRL(d.sal)}`,
+      `Salário-dia: ${fmtBRL(d.sal)} ÷ ${d.diasMes} = ${fmtMemoriaNumero(d.salDia)}`,
+      `Salário-hora: ${fmtBRL(d.sal)} ÷ ${configParams.horasMes || 220} = ${fmtMemoriaNumero(d.salHora)}`,
+      `Dias trabalhados: ${d.dias} · Dias úteis para HE: ${d.diasUteis} · Dias de DSR: ${d.diasDSR}`,
+      ...(d.periodoInicio && d.periodoFim ? [`Período: ${formatDateBRFromInput(d.periodoInicio)} a ${formatDateBRFromInput(d.periodoFim)}`] : [])
+    ]],
+    ...lancamentos,
+    ['INSS', detalharINSS(d.inssBase, d.encs.inss ? inssAuto : null, inssManual)],
+    ['FGTS', d.encs.fgts ? [
+      `Base ${fgtsBaseManual === null ? 'das rubricas com incidência' : 'informada manualmente'}: ${fmtBRL(d.fgtsBase)}`,
+      `FGTS: ${fmtBRL(d.fgtsBase)} × ${ALIQUOTA_FGTS}% = ${fmtBRL(d.fgtsVal)} (sem desconto no líquido)`
+    ] : ['Desativado.']],
+    ['IRRF', detalharIRRF({
+      baseBruta: irrf?.baseBruta, baseReducao: irrf?.baseBruta,
+      inssVal: d.inssVal, deducao: deducaoIRRF, manual: irrfBaseManual, calculo: irrf
+    })],
+    ['Fechamento', detalharFechamento(d.totVenc, d.totDesc, d.liq)]
+  ];
+}
+
+function renderMemoriaCalculo(d) {
+  const box = document.getElementById('memoria-calculo-log');
+  const secoes = getTipoFolhaKey(d.folha) === 'ferias' ? detalharFerias(d.ferias) : detalharFolha(d);
+  box.innerHTML = secoes.map(([titulo, linhas]) => `
+    <section class="memoria-etapa">
+      <h3>${escHtml(titulo)}</h3>
+      <ul>${linhas.map(linha => `<li>${escHtml(linha)}</li>`).join('')}</ul>
+    </section>
+  `).join('');
 }
 
 function toggleSection(btnEl) {
   const section = btnEl?.closest('.form-section');
   if (!section) return;
   section.classList.toggle('collapsed');
-  btnEl.textContent = section.classList.contains('collapsed') ? 'Expandir' : 'Recolher';
+  const aberto = !section.classList.contains('collapsed');
+  btnEl.textContent = aberto ? 'Recolher' : 'Expandir';
+  if (btnEl.hasAttribute('aria-expanded')) btnEl.setAttribute('aria-expanded', String(aberto));
 }
 
 
@@ -4327,6 +4387,7 @@ function saveConfig() {
   configParams.fgtsAliq  = parseFloat(document.getElementById('cfg-fgts-aliq').value)||8;
   localStorage.setItem('cfg_params', JSON.stringify(configParams));
   updateSharedSettings({ configParams });
+  calc();
   toast('Configurações salvas!');
 }
 
@@ -4563,7 +4624,7 @@ function quickAddConfig(id) {
 }
 
 // sobrescreve calcVerba para usar fórmulas configuráveis
-function calcVerba(v, sal, salDia, salHora, valDias) {
+function calcVerba(v, sal, salDia, valDias) {
   let venc = 0, desc = 0;
   const ref = getRefNumerica(v);
   const horasMes = configParams.horasMes||220;
@@ -4591,24 +4652,30 @@ function calcVerba(v, sal, salDia, salHora, valDias) {
   switch(v.autoType) {
 
     case 'diasnormais':
-      return { venc: roundFiscal(valDias), desc: 0 };
+      return { venc: valDias, desc: 0, detalhes: [`${fmtBRL(sal)} ÷ ${diasMes} × ${diasTrab} dias`] };
 
     case 'proLabore':
-      return { venc: roundFiscal(sal), desc: 0 };  
+      return { venc: sal, desc: 0, detalhes: ['Valor informado no campo Salário Base.'] };
 
     case 'he50':
-      return { venc: roundFiscal(ref * salHoraCalc * (configParams.he50Mult||1.5)), desc: 0 };
-
-    case 'he100':
-      return { venc: roundFiscal(ref * salHoraCalc * (configParams.he100Mult||2.0)), desc: 0 };
+    case 'he100': {
+      const multiplicador = v.autoType === 'he50' ? configParams.he50Mult || 1.5 : configParams.he100Mult || 2;
+      return {
+        venc: ref * salHoraCalc * multiplicador,
+        desc: 0,
+        detalhes: [`${formatHoraRefDisplay(v.ref)} h (${fmtMemoriaNumero(ref)} horas decimais) × (${fmtBRL(sal)} ÷ ${horasMes}) × ${fmtMemoriaNumero(multiplicador)}`]
+      };
+    }
 
     case 'dsrhe': {
-      // DSR/HE sempre baseado nos campos da Base de Cálculo
       if (diasUteis <= 0 || diasDSR <= 0 || totalHE === 0) {
         return { venc: 0, desc: 0 };
       }
-      const dsrValor = (totalHE / diasUteis) * diasDSR;
-      return { venc: roundFiscal(dsrValor), desc: 0 };
+      return {
+        venc: (totalHE / diasUteis) * diasDSR,
+        desc: 0,
+        detalhes: [`${fmtMemoriaNumero(totalHE)} em horas extras ÷ ${diasUteis} dias úteis × ${diasDSR} dias de DSR`]
+      };
     }
   }
 
@@ -4639,7 +4706,16 @@ function calcVerba(v, sal, salDia, salHora, valDias) {
 
     venc = runFormula(cfg.formulaVenc);
     desc = runFormula(cfg.formulaDesc);
-    return { venc: roundFiscal(venc), desc: roundFiscal(desc) };
+    const variaveis = { sal, salHora: salHoraCalc, salDia, ref, valDias, diasTrab, diasMes, diasUteis, diasDSR, totalHE };
+    const detalhes = [[cfg.formulaVenc, 'Vencimento'], [cfg.formulaDesc, 'Desconto']]
+      .filter(([formula]) => formula)
+      .flatMap(([formula, tipo]) => {
+        const entradas = Object.entries(variaveis)
+          .filter(([nome]) => new RegExp(`\\b${nome}\\b`).test(formula))
+          .map(([nome, valor]) => `${nome} = ${fmtMemoriaNumero(valor)}`);
+        return [`${tipo} = ${formula}`, ...entradas];
+      });
+    return { venc: roundFiscal(venc), desc: roundFiscal(desc), detalhes };
   }
 
   // legado
@@ -4657,7 +4733,7 @@ function calcVerba(v, sal, salDia, salHora, valDias) {
       break;
   }
 
-  return { venc: roundFiscal(venc), desc: roundFiscal(desc) };
+  return { venc: roundFiscal(venc), desc: roundFiscal(desc), detalhes: [`Referência: ${fmtMemoriaNumero(ref)}`] };
 }
 
   
@@ -4898,9 +4974,10 @@ function calcValorPeriodoProporcionalPorMes(valorMensal, inicioStr, fimStr) {
   const inicio = inputDateToDate(inicioStr);
   const fim = inputDateToDate(fimStr);
 
-  if (!inicio || !fim || fim < inicio) return 0;
+  if (!inicio || !fim || fim < inicio) return { total: 0, parcelas: [] };
 
   let total = 0;
+  const parcelas = [];
   let cursor = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate());
 
   while (cursor <= fim) {
@@ -4913,12 +4990,16 @@ function calcValorPeriodoProporcionalPorMes(valorMensal, inicioStr, fimStr) {
     const diasNoMes = getDiasNoMesDaData(cursor);
     const diasTrecho = Math.round((fimTrecho - cursor) / 86400000) + 1;
 
-    total += (Number(valorMensal) || 0) / diasNoMes * diasTrecho;
+    const valor = (Number(valorMensal) || 0) / diasNoMes * diasTrecho;
+    total += valor;
+    parcelas.push({
+      inicio: toISODate(cursor), fim: toISODate(fimTrecho), diasNoMes, diasTrecho, valor
+    });
 
     cursor = new Date(ano, mes + 1, 1);
   }
 
-  return roundFiscal(total);
+  return { total: roundFiscal(total), parcelas };
 }
 
 function getFeriasData() {
@@ -4950,43 +5031,24 @@ function getFeriasData() {
 
   const totalBase = roundFiscal(sal + mediaHoras + mediaValores + outras);
 
-  const ferias = calcValorPeriodoProporcionalPorMes(totalBase, gozoIni, gozoFim);
+  const gozo = calcValorPeriodoProporcionalPorMes(totalBase, gozoIni, gozoFim);
+  const ferias = gozo.total;
   const tercoFerias = roundFiscal(ferias / 3);
-  
-  const abono = abonoValido
+  const venda = abonoValido
     ? calcValorPeriodoProporcionalPorMes(totalBase, abonoIni, abonoFim)
-    : 0;
-  
+    : { total: 0, parcelas: [] };
+  const abono = venda.total;
   const tercoAbono = roundFiscal(abono / 3);
 
-  const totalProventos = roundFiscal(
-    ferias +
-    tercoFerias +
-    abono +
-    tercoAbono +
-    salarioFamilia
-  );
-
+  const totalProventos = roundFiscal(ferias + tercoFerias + abono + tercoAbono + salarioFamilia);
   const descontarINSSFerias = !!document.getElementById('f-ferias-descontar-inss')?.checked;
-const descontarIRRFFerias = !!document.getElementById('f-ferias-descontar-irrf')?.checked;
-
-const inssCalc = descontarINSSFerias
-  ? calcINSSProgressivo(totalProventos)
-  : { aliq: 0, deducao: 0, valor: 0 };
-
-const inssVal = inssCalc.valor;
-
-const deducaoBaseIRRF = calcDeducaoBaseIRRF(inssVal);
-const irrfBase = Math.max(
-  roundFiscal(totalProventos - salarioFamilia - deducaoBaseIRRF),
-  0
-);
-
-const irrfCalc = descontarIRRFFerias
-  ? calcIRRF(irrfBase, totalProventos)
-  : { aliq: 0, valBase: 0, reducao: 0, val: 0 };
-
-const irrfVal = irrfCalc.val;
+  const descontarIRRFFerias = !!document.getElementById('f-ferias-descontar-irrf')?.checked;
+  const inss = descontarINSSFerias ? calcINSSProgressivo(totalProventos) : null;
+  const inssVal = inss?.valor ?? 0;
+  const deducaoIRRF = calcDeducaoBaseIRRF(inssVal);
+  const irrfBase = Math.max(roundFiscal(totalProventos - salarioFamilia - deducaoIRRF.valor), 0);
+  const irrf = descontarIRRFFerias ? calcIRRF(irrfBase, totalProventos) : null;
+  const irrfVal = irrf?.val ?? 0;
 
   const totalDescontos = roundFiscal(inssVal + irrfVal);
   const liquido = roundFiscal(totalProventos - totalDescontos);
@@ -5044,7 +5106,8 @@ const irrfVal = irrfCalc.val;
     irrfVal,
     totalProventos,
     totalDescontos,
-    liquido
+    liquido,
+    calculo: { gozo, venda, abonoValido, inss, deducaoIRRF, irrf }
   };
 }
 
