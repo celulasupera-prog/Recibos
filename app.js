@@ -316,7 +316,8 @@ function iniciarAnimacaoLogin() {
   const senha = document.getElementById('login-senha');
   const email = document.getElementById('login-email');
   const pupilas = [...svg.querySelectorAll('circle[id*="Pupil"]')].map(el => ({
-    el, x: Number(el.getAttribute('cx')), y: Number(el.getAttribute('cy')), dx: 0, dy: 0
+    el, personagemPreto: Boolean(el.closest('#gBlack')),
+    x: Number(el.getAttribute('cx')), y: Number(el.getAttribute('cy')), dx: 0, dy: 0
   }));
   const personagens = ['gOrange', 'gPurple', 'gBlack', 'gYellow'].map((id, i) => ({
     el: document.getElementById(id), intensidade: [.8, 1, .65, .85][i], inclinacao: 0, altura: 0
@@ -324,6 +325,7 @@ function iniciarAnimacaoLogin() {
   let ponteiro = null;
   let quadro = null;
   let anterior = 0;
+  let proximaOlhada = 0;
 
   function pontoNaCena(x, y) {
     const matriz = svg.getScreenCTM();
@@ -346,6 +348,12 @@ function iniciarAnimacaoLogin() {
     const ajuste = 1 - Math.exp(-dt / 100);
     const emSenha = document.activeElement === senha;
     const senhaOculta = emSenha && senha.type === 'password';
+    if (!senhaOculta) {
+      proximaOlhada = 0;
+    } else if (proximaOlhada === 0 || agora >= proximaOlhada + 380) {
+      proximaOlhada = agora + 1400 + Math.random() * 1800;
+    }
+    const olhandoDireita = senhaOculta && agora >= proximaOlhada;
     const digitando = document.activeElement === email;
     const repouso = { x: 285 + Math.sin(agora / 1200) * 122, y: 210 + Math.sin(agora / 1750) * 76 };
     const olhar = senhaOculta ? { x: -100, y: 90 }
@@ -355,8 +363,9 @@ function iniciarAnimacaoLogin() {
     const alvo = olhar ?? repouso;
 
     for (const p of pupilas) {
-      const dx = alvo.x - p.x;
-      const dy = alvo.y - p.y;
+      const olharDireita = olhandoDireita && p.personagemPreto;
+      const dx = olharDireita ? 100 : alvo.x - p.x;
+      const dy = olharDireita ? 10 : alvo.y - p.y;
       const escala = Math.min(1, 7 / (Math.hypot(dx, dy) || 1));
       p.dx += (dx * escala - p.dx) * ajuste;
       p.dy += (dy * escala - p.dy) * ajuste;
@@ -384,6 +393,7 @@ function iniciarAnimacaoLogin() {
       cancelAnimationFrame(quadro);
       quadro = null;
       ponteiro = null;
+      proximaOlhada = 0;
       for (const p of pupilas) {
         p.dx = 0;
         p.dy = 0;
