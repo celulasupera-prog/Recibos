@@ -92,6 +92,7 @@
   function open() {
     if (!currentUser?.id) return;
     activate();
+    window.recibosPrebenda?.fechar();
     screens.forEach(id => { byId(id).style.display = 'none'; });
     page.hidden = false;
     nav.setAttribute('aria-current', 'page');

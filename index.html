@@ -13,7 +13,7 @@
 <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/pt.js"></script>
 <link rel="stylesheet" href="styles.css?v=20261207-10">
 
-<link rel="stylesheet" href="adiantamentos.css?v=5">
+<link rel="stylesheet" href="adiantamentos.css?v=6">
 </head>
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -48,6 +48,7 @@
 
   <button class="hbtn ghost" onclick="showHist()">Histórico</button>
   <button class="hbtn ghost" type="button" id="btn-adiantamentos" hidden>Adiantamentos em lote</button>
+  <button class="hbtn ghost" type="button" id="btn-prebendas" hidden>Recibos Prebenda</button>
 
   <button class="hbtn solid" onclick="novoRecibo()">
     <svg class="ico"><use href="#i-plus"/></svg> Novo
@@ -1170,6 +1171,70 @@
   </div>
 </div>
 
+<section id="pg-prebendas" class="lote-page" hidden aria-labelledby="prebendas-titulo">
+  <div class="lote-header">
+    <div><h1 id="prebendas-titulo" tabindex="-1">Recibos Prebenda</h1><p>Recibo declaratório de prebenda pastoral</p></div>
+    <div class="lote-actions">
+      <button class="lote-btn" id="prebendas-atualizar" type="button">Atualizar dados</button>
+      <button class="lote-btn" id="prebendas-importar" type="button" hidden>Importar cadastro</button>
+      <button class="lote-btn" id="prebendas-adicionar" type="button" hidden>Incluir recebedor</button>
+      <input id="prebendas-arquivo" type="file" accept=".json,application/json" hidden>
+    </div>
+  </div>
+  <div id="prebendas-status" class="lote-status" role="status" hidden></div>
+  <div id="prebendas-painel" hidden>
+    <div class="lote-card lote-bar">
+      <label>Competência <input id="prebendas-mes" type="month" required></label>
+      <label>Data do pagamento <input id="prebendas-pagamento" type="date"></label>
+      <label>Forma de pagamento <select id="prebendas-forma">
+        <option value="">Em branco</option><option value="transferencia">Transferência bancária</option>
+        <option value="pix">PIX</option><option value="especie">Espécie</option>
+      </select></label>
+      <div class="lote-totais" id="prebendas-totais" aria-live="polite"></div>
+      <button class="lote-btn lote-primary" id="prebendas-gerar" type="button" disabled>Emitir selecionados</button>
+    </div>
+    <article class="lote-card">
+      <div class="lote-company-head"><h2>Recebedores</h2>
+        <label><input type="checkbox" id="prebendas-selecionar"> Selecionar todos a emitir</label>
+      </div>
+      <div class="lote-scroll"><table class="lote-table prebendas-table">
+        <thead><tr><th scope="col">Código</th><th scope="col">Recebedor</th><th scope="col">CPF</th>
+          <th scope="col">Valor do recibo</th><th scope="col">13º na base</th><th scope="col">GPS na base</th>
+          <th scope="col">Emitir</th><th scope="col">Ações</th></tr></thead>
+        <tbody id="prebendas-lista"></tbody>
+      </table></div>
+    </article>
+    <article class="lote-card lote-company-head" id="prebendas-historico" hidden>
+      <h2 id="prebendas-historico-titulo">Emitidos na competência</h2>
+      <button class="lote-btn" id="prebendas-baixar" type="button">Baixar recibos da competência</button>
+    </article>
+  </div>
+</section>
+
+<dialog id="prebendas-editor" class="lote-editor" aria-labelledby="prebendas-editor-titulo">
+  <form id="prebendas-form">
+    <h2 id="prebendas-editor-titulo">Recebedor</h2>
+    <div class="lote-form-grid">
+      <label>Código<input name="code" maxlength="24"></label>
+      <label class="lote-span2">Nome<input name="name" required maxlength="140"></label>
+      <label>CPF<input name="cpf" maxlength="18"></label>
+      <label>PIS<input name="pis" maxlength="25"></label>
+      <label>Valor padrão (R$)<input name="amount" inputmode="decimal" required></label>
+      <label>13º (R$)<input name="extra" inputmode="decimal"></label>
+      <label>GPS<input name="gps" maxlength="24"></label>
+      <label>Valor da GPS (R$)<input name="gpsAmount" inputmode="decimal"></label>
+      <label class="prebendas-span">Observações<textarea name="notes" rows="2"></textarea></label>
+      <label class="prebendas-span">Informação<textarea name="information" rows="2"></textarea></label>
+      <label class="prebendas-span">Complemento até a coluna L<textarea name="details" rows="2"></textarea></label>
+    </div>
+    <p id="prebendas-editor-erro" class="lote-editor-erro" role="alert" hidden></p>
+    <div class="lote-actions">
+      <button class="lote-btn" type="button" id="prebendas-cancelar">Cancelar</button>
+      <button class="lote-btn lote-primary" type="submit">Salvar cadastro</button>
+    </div>
+  </form>
+</dialog>
+
 <section id="pg-adiantamentos" class="lote-page" hidden aria-labelledby="lote-titulo">
   <div class="lote-header">
     <div>
@@ -1414,8 +1479,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=20261207-adiantamentos"></script>
-<script src="adiantamentos.js?v=5"></script>
+<script src="app.js?v=20261207-prebendas"></script>
+<script src="adiantamentos.js?v=6"></script>
+<script src="prebendas.js?v=1"></script>
 
 </body>
 </html>

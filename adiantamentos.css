@@ -121,3 +121,22 @@
   white-space: nowrap;
 }
 .lote-sort:hover, .lote-table th[aria-sort] .lote-sort { color: var(--accent); }
+
+#btn-prebendas[hidden], #pg-prebendas[hidden] { display: none !important; }
+#btn-prebendas[aria-current=page] { background: var(--accent); color: #fff; }
+.prebendas-table { min-width: 805px; }
+.prebendas-table td:nth-child(2) { min-width: 9rem; }
+.prebendas-table td:nth-child(6) { min-width: 5rem; }
+.prebendas-table .lote-actions { gap: .35rem; }
+.prebendas-span { grid-column: 1 / -1; }
+.lote-editor textarea {
+  padding: .48rem .58rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--panel);
+  font: inherit;
+  resize: vertical;
+}
+
+.prebendas-table input[aria-invalid=true] { border-color: var(--red); }
