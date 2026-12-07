@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/pt.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261207-06">
+<link rel="stylesheet" href="styles.css?v=20261207-08">
 
 </head>
 <body>
@@ -57,6 +57,9 @@
   </button>
   
   <div class="header-menu" id="header-menu">
+    <button type="button" class="header-menu-item" id="btn-tour-recibos" onclick="iniciarTourRecibos()">
+      Tour do sistema
+    </button>
     <button class="header-menu-item" onclick="showEmpresas(); closeHeaderMenu()" id="btn-empresas" style="display:none">
       <svg class="ico"><use href="#i-building"/></svg> Empresas
     </button>
@@ -1183,9 +1186,27 @@
   </div>
 </div>
 
+<dialog id="tour-recibos" class="tour-recibos" aria-labelledby="tour-recibos-titulo" aria-describedby="tour-recibos-texto"
+        oncancel="event.preventDefault(); fecharTourRecibos()">
+  <div id="tour-recibos-destaque" class="tour-recibos-destaque" aria-hidden="true"></div>
+  <div id="tour-recibos-painel" class="tour-recibos-painel">
+    <p id="tour-recibos-passo" class="tour-recibos-passo"></p>
+    <h2 id="tour-recibos-titulo" tabindex="-1"></h2>
+    <p id="tour-recibos-texto"></p>
+    <div class="tour-recibos-navegacao">
+      <button class="abtn outline" type="button" id="tour-recibos-voltar" onclick="moverTourRecibos(-1)">Voltar</button>
+      <button class="abtn primary" type="button" id="tour-recibos-avancar" onclick="moverTourRecibos(1)">Próximo</button>
+    </div>
+    <div class="tour-recibos-saida">
+      <button type="button" onclick="fecharTourRecibos()">Pular tour</button>
+      <button type="button" onclick="fecharTourRecibos(true)">Não exibir novamente</button>
+    </div>
+  </div>
+</dialog>
+
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=20261207-07"></script>
+<script src="app.js?v=20261207-08"></script>
 
 </body>
 </html>

@@ -415,6 +415,7 @@ function carregarLoginLembrado() {
 }
 
 async function fazerLogout() {
+  fecharTourRecibos();
   localStorage.removeItem('sb_token');
   localStorage.removeItem('sb_user');
   currentUser = null;
@@ -485,6 +486,7 @@ async function initApp() {
   initFeriasAquisitivoPicker();
   initFeriasRangePicker();
   initFeriasAbonoPicker();
+  iniciarTourRecibos(true);
 }, 0);
 }
 // ── EMPRESAS ──
@@ -3896,6 +3898,7 @@ async function sbFetch(path, options={}) {
     const err = await res.text();
     // JWT expirado — limpa sessão e volta para o login
     if (res.status === 401) {
+      fecharTourRecibos();
       localStorage.removeItem('sb_token');
       localStorage.removeItem('sb_user');
       document.getElementById('pg-login').style.display = 'flex';
@@ -4057,6 +4060,162 @@ function showMain() {
   document.getElementById('pg-senha').style.display='none';
   document.getElementById('pg-admin').style.display='none';
   syncQuickAddButtons();
+}
+
+const ETAPAS_TOUR_RECIBOS = [
+  {
+    alvo: '.section-empresa .sec-title',
+    titulo: 'Empresa e funcionário',
+    texto: 'Selecione a empresa cadastrada ou preencha os dados da empresa pagadora. Na seção seguinte, informe o funcionário, o cargo e a admissão.'
+  },
+  {
+    alvo: '.section-competencia .sec-title',
+    titulo: 'Competência e tipo de folha',
+    texto: 'Selecione o mês e o tipo de recibo. Em 13º Salário, informe a data de início para calcular os avos e escolha entre adiantamento e quitação. Em Férias, informe os períodos do recibo.'
+  },
+  {
+    alvo: '.section-base .sec-title',
+    titulo: 'Base de cálculo',
+    texto: 'Informe o salário base e confira os campos aplicáveis ao tipo de folha. No 13º, o campo de avos aceita ajuste manual.'
+  },
+  {
+    alvo: '.section-verbas .sec-title',
+    titulo: 'Verbas e lançamentos',
+    texto: 'Inclua vencimentos e descontos manualmente ou use os atalhos das rubricas. Esta seção aparece nos tipos de recibo com lançamentos editáveis.'
+  },
+  {
+    alvo: '#sec-encargos .sec-title',
+    titulo: 'Encargos',
+    texto: 'Ative INSS, FGTS ou IRRF conforme o recibo que estiver preparando. As opções disponíveis dependem do tipo de folha e da parcela.'
+  },
+  {
+    alvo: '.section-memoria .sec-title',
+    titulo: 'Totais e memória de cálculo',
+    texto: 'Confira os valores de vencimentos, descontos e líquido no quadro Totais. Logo abaixo, a Memória de Cálculo detalha como os valores foram apurados.'
+  },
+  {
+    alvo: '.preview-toolbar .preview-label',
+    titulo: 'Prévia, PDF e histórico',
+    texto: 'Confira a prévia antes de baixar o PDF. Use Salvar para guardar o recibo e Histórico para encontrá-lo depois. No menu da engrenagem, escolha Tour do sistema para rever este guia.'
+  }
+];
+
+const toursExibidosNaPagina = new Set();
+let tourRecibos = null;
+
+function iniciarTourRecibos(automatico = false) {
+  const dialogo = document.getElementById('tour-recibos');
+  if (!currentUser || dialogo.open) return;
+  const chave = `recibos.tour.v1.${currentUser.id ?? currentUser.email}`;
+
+  if (automatico) {
+    if (toursExibidosNaPagina.has(chave)) return;
+    try {
+      if (localStorage.getItem(chave) === '1') return;
+    } catch {
+      // A visualização manual continua disponível sem armazenamento local.
+    }
+  }
+
+  const focoAnterior = document.activeElement;
+  const main = document.getElementById('pg-main');
+  if (!automatico && !main.getClientRects().length) showMain();
+  if (!main.getClientRects().length) return;
+  closeHeaderMenu();
+
+  const etapas = ETAPAS_TOUR_RECIBOS
+    .map(etapa => ({ ...etapa, elemento: document.querySelector(etapa.alvo) }))
+    .filter(etapa => etapa.elemento?.getClientRects().length);
+  if (!etapas.length) return;
+
+  tourRecibos = { chave, etapas, indice: 0, focoAnterior };
+  toursExibidosNaPagina.add(chave);
+  dialogo.showModal();
+  window.addEventListener('resize', posicionarTourRecibos);
+  window.addEventListener('scroll', posicionarTourRecibos, true);
+  renderTourRecibos();
+}
+
+function renderTourRecibos() {
+  const { etapas, indice } = tourRecibos;
+  const etapa = etapas[indice];
+  const titulo = document.getElementById('tour-recibos-titulo');
+  titulo.textContent = etapa.titulo;
+  document.getElementById('tour-recibos-passo').textContent = `Etapa ${indice + 1} de ${etapas.length}`;
+  document.getElementById('tour-recibos-texto').textContent = etapa.texto;
+  document.getElementById('tour-recibos-voltar').disabled = indice === 0;
+  document.getElementById('tour-recibos-avancar').textContent = indice === etapas.length - 1 ? 'Concluir' : 'Próximo';
+
+  etapa.elemento.scrollIntoView({ block: 'center', behavior: 'instant' });
+  posicionarTourRecibos();
+  titulo.focus({ preventScroll: true });
+}
+
+function posicionarTourRecibos() {
+  if (!tourRecibos) return;
+  const alvo = tourRecibos.etapas[tourRecibos.indice].elemento.getBoundingClientRect();
+  const destaque = document.getElementById('tour-recibos-destaque');
+  const painel = document.getElementById('tour-recibos-painel');
+  const largura = document.documentElement.clientWidth;
+  const altura = document.documentElement.clientHeight;
+  const margem = 12;
+  const espaco = 16;
+  const limitar = (valor, maximo) => Math.max(margem, Math.min(valor, maximo - margem));
+  const inicioX = Math.max(0, alvo.left - 6);
+  const fimX = Math.min(largura, alvo.right + 6);
+  const inicioY = Math.max(0, alvo.top - 6);
+  const fimY = Math.min(altura, alvo.bottom + 6);
+  const { offsetWidth, offsetHeight } = painel;
+
+  destaque.style.left = `${inicioX}px`;
+  destaque.style.top = `${inicioY}px`;
+  destaque.style.width = `${Math.max(0, fimX - inicioX)}px`;
+  destaque.style.height = `${Math.max(0, fimY - inicioY)}px`;
+
+  let x;
+  let y;
+  if (largura - fimX >= offsetWidth + espaco + margem) {
+    x = fimX + espaco;
+    y = inicioY;
+  } else if (inicioX >= offsetWidth + espaco + margem) {
+    x = inicioX - espaco - offsetWidth;
+    y = inicioY;
+  } else {
+    x = (largura - offsetWidth) / 2;
+    const cabeEmbaixo = altura - fimY >= offsetHeight + espaco + margem;
+    y = cabeEmbaixo || altura - fimY > inicioY ? fimY + espaco : inicioY - espaco - offsetHeight;
+  }
+  painel.style.left = `${limitar(x, largura - offsetWidth)}px`;
+  painel.style.top = `${limitar(y, altura - offsetHeight)}px`;
+}
+
+function moverTourRecibos(direcao) {
+  if (!tourRecibos) return;
+  const proxima = tourRecibos.indice + direcao;
+  if (proxima >= tourRecibos.etapas.length) {
+    fecharTourRecibos(true);
+  } else if (proxima >= 0) {
+    tourRecibos.indice = proxima;
+    renderTourRecibos();
+  }
+}
+
+function fecharTourRecibos(lembrar = false) {
+  if (!tourRecibos) return;
+  if (lembrar) {
+    try {
+      localStorage.setItem(tourRecibos.chave, '1');
+    } catch {
+      // A preferência permanece válida nesta página se a gravação estiver bloqueada.
+    }
+  }
+  const { focoAnterior } = tourRecibos;
+  tourRecibos = null;
+  window.removeEventListener('resize', posicionarTourRecibos);
+  window.removeEventListener('scroll', posicionarTourRecibos, true);
+  document.getElementById('tour-recibos').close();
+  const foco = focoAnterior?.getClientRects().length ? focoAnterior : document.querySelector('.header-menu-trigger');
+  foco?.focus({ preventScroll: true });
 }
 
 function showHist_wrapper() {

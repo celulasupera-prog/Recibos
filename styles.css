@@ -2351,3 +2351,30 @@ button.toggle-row{width:100%;text-align:left;font:inherit;}
 button.toggle-row:disabled{cursor:default;opacity:.7;}
 .section-encargos:not(.encargos-decimo) .enc-decimo,
 .section-encargos.encargos-decimo .enc-geral{display:none;}
+
+.tour-recibos{
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  margin:0;padding:0;border:0;background:transparent;overflow:hidden;overscroll-behavior:contain;
+}
+.tour-recibos::backdrop{background:transparent;}
+.tour-recibos-destaque{
+  position:absolute;border:2px solid #e98484;border-radius:12px;
+  box-shadow:0 0 0 200vmax rgba(17,24,39,.68);pointer-events:none;
+}
+.tour-recibos-painel{
+  position:absolute;width:min(365px,calc(100% - 24px));max-height:calc(100% - 24px);
+  overflow:auto;overscroll-behavior:contain;padding:1.1rem;border:1px solid var(--border);
+  border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow-lg);
+}
+.tour-recibos-passo{margin-bottom:.38rem;color:var(--ink2);font-size:.75rem;}
+.tour-recibos-painel h2{font-size:1.2rem;line-height:1.25;margin-bottom:.55rem;}
+.tour-recibos-painel h2:focus{outline:none;}
+#tour-recibos-texto{color:var(--ink2);font-size:.9rem;line-height:1.48;}
+.tour-recibos-navegacao,.tour-recibos-saida{display:flex;gap:.6rem;margin-top:.9rem;}
+.tour-recibos-navegacao .abtn:disabled{opacity:.45;cursor:default;}
+.tour-recibos-saida{justify-content:space-between;flex-wrap:wrap;}
+.tour-recibos-saida button{
+  padding:.2rem 0;border:0;background:none;color:var(--ink2);font:inherit;
+  font-size:.79rem;cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:2px;
+}
+.tour-recibos button:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
