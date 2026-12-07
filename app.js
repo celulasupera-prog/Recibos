@@ -274,6 +274,7 @@ feriadosConfig = normalizeFeriadosConfig(feriadosConfig);
 // ── STATE ──
 let verbas = [];
 let encs = { inss: false, fgts: false, irrf: false };
+let encsDecimo = { inss: false, fgts: false, irrf: false };
 let feriasPreviewIndex = 0;
 let feriasPreviewDocs = [];
 let hist = JSON.parse(localStorage.getItem('rec_hist_v2') || '[]');
@@ -1317,6 +1318,7 @@ function applyTipoFolha() {
   const tipoKey = getTipoFolhaKey();
   document.getElementById('dados-recibo-mensal').hidden = !usaModeloReciboVetorial(getTipoFolhaSelecionado());
   document.getElementById('dados-decimo').hidden = tipoKey !== 'decimo';
+  document.getElementById('sec-encargos').classList.toggle('encargos-decimo', tipoKey === 'decimo');
   document.querySelectorAll('.ocultar-no-decimo').forEach(el => {
     el.classList.toggle('modo-decimo-oculto', tipoKey === 'decimo');
   });
@@ -1400,12 +1402,34 @@ function ensureFixedVerbas() {
 }
   
 // ── TOGGLE ENCS ──
+function primeiraParcelaDecimoAtiva() {
+  return getTipoFolhaKey() === 'decimo' && document.getElementById('f-decimo-primeira').checked;
+}
+
+function selecaoEncargos() {
+  return getTipoFolhaKey() === 'decimo' ? encsDecimo : encs;
+}
+
+function renderSelecaoEncargos() {
+  const selecao = selecaoEncargos();
+  const primeira = primeiraParcelaDecimoAtiva();
+  for (const chave of ['inss', 'fgts', 'irrf']) {
+    const indisponivel = primeira && chave !== 'fgts';
+    const aberto = Boolean(selecao[chave]) && !indisponivel;
+    const botao = document.getElementById('toggle-' + chave);
+    botao.disabled = indisponivel;
+    botao.setAttribute('aria-expanded', String(aberto));
+    document.getElementById('tc-' + chave).classList.toggle('open', aberto);
+    const badge = document.getElementById('badge-' + chave);
+    badge.textContent = indisponivel ? 'Na quitação' : (aberto ? 'Ativado' : 'Desativado');
+    badge.className = 'toggle-badge ' + (aberto ? 'on' : 'off');
+  }
+}
+
 function toggleEnc(key) {
-  encs[key] = !encs[key];
-  document.getElementById('tc-'+key).classList.toggle('open', encs[key]);
-  const badge = document.getElementById('badge-'+key);
-  badge.textContent = encs[key] ? 'Ativado' : 'Desativado';
-  badge.className = 'toggle-badge ' + (encs[key] ? 'on' : 'off');
+  if (primeiraParcelaDecimoAtiva() && key !== 'fgts') return;
+  const selecao = selecaoEncargos();
+  selecao[key] = !selecao[key];
   calc();
 }
 
@@ -2002,6 +2026,7 @@ function lerValorOpcional(id) {
 
 function lerDadosDecimo(sal, competencia) {
   const primeira = document.getElementById('f-decimo-primeira').checked;
+  const inicio = document.getElementById('f-decimo-inicio').value;
   const avos = lerValorOpcional('f-decimo-avos');
   const medias = lerValorOpcional('f-decimo-medias') ?? 0;
   const recebido = lerValorOpcional('f-decimo-adiantamento');
@@ -2023,9 +2048,9 @@ function lerDadosDecimo(sal, competencia) {
     erro = 'Informe o adiantamento já pago. Use 0,00 se não houve adiantamento.';
   } else if (!primeira && abatimento > bruto) {
     erro = 'O adiantamento informado supera o 13º bruto. Confira os valores.';
-  } else if (!primeira && (!Number.isInteger(dependentes) || dependentes < 0)) {
+  } else if (!primeira && encsDecimo.irrf && (!Number.isInteger(dependentes) || dependentes < 0)) {
     erro = 'Informe um número inteiro de dependentes, igual ou maior que zero.';
-  } else if (!primeira && !anoTabelaValido) {
+  } else if (!primeira && (encsDecimo.inss || encsDecimo.irrf) && !anoTabelaValido) {
     erro = 'O cálculo automático do INSS e do IRRF do 13º está disponível para 2026.';
   }
 
@@ -2045,7 +2070,7 @@ function lerDadosDecimo(sal, competencia) {
   }
 
   return {
-    primeira, avos, medias, recebido, dependentes, taxaFGTS, remuneracao, bruto, abatimento, baseFGTS,
+    primeira, inicio, avos, medias, recebido, dependentes, taxaFGTS, remuneracao, bruto, abatimento, baseFGTS,
     anoTabelaValido, erro, rubricas,
     titulo: primeira ? '13º Salário - Adiantamento' : '13º Salário - Integral'
   };
@@ -2054,6 +2079,7 @@ function lerDadosDecimo(sal, competencia) {
 function restaurarCamposDecimo(dados = {}) {
   document.getElementById('f-decimo-primeira').checked = dados.primeira === true;
   const campos = {
+    'f-decimo-inicio': dados.inicio,
     'f-decimo-avos': dados.avos,
     'f-decimo-medias': dados.medias,
     'f-decimo-adiantamento': dados.recebido,
@@ -2083,22 +2109,26 @@ function getData() {
   const comp = document.getElementById('f-comp').value;
   const decimo = getTipoFolhaKey() === 'decimo' ? lerDadosDecimo(sal, comp) : null;
   const encargos = decimo
-    ? { inss: !decimo.primeira && decimo.anoTabelaValido, fgts: true, irrf: !decimo.primeira && decimo.anoTabelaValido }
+    ? {
+        inss: encsDecimo.inss && !decimo.primeira && decimo.anoTabelaValido,
+        fgts: encsDecimo.fgts,
+        irrf: encsDecimo.irrf && !decimo.primeira && decimo.anoTabelaValido
+      }
     : encs;
   const lancamentos = decimo?.rubricas ?? verbas;
   const verbasTotais = getVerbasParaTotais(lancamentos);
   let totVenc = verbasTotais.reduce((s,v)=>s+(v.venc||0),0);
   let totDesc = verbasTotais.reduce((s, v) => s + getValorDescontoVerba(v), 0);
 
-  const inssBase = decimo ? (decimo.primeira ? 0 : decimo.bruto) : calcBaseINSSAutomatica();
+  const inssBase = decimo ? (encargos.inss ? decimo.bruto : 0) : calcBaseINSSAutomatica();
   const inssAuto = calcINSSPorTipoFolha(inssBase);
   const inssManual = decimo ? null : lerValorOpcional('f-inss-manual');
   const inssVal = encargos.inss ? roundFiscal(inssManual ?? inssAuto.valor) : 0;
   totDesc += inssVal;
 
   const fgtsBaseManual = decimo ? null : lerValorOpcional('f-fgts-base');
-  const fgtsBase = decimo?.baseFGTS
-    ?? (encargos.fgts && fgtsBaseManual !== null ? fgtsBaseManual : calcBaseFGTSAutomatica());
+  const fgtsBase = decimo ? (encargos.fgts ? decimo.baseFGTS : 0)
+    : (encargos.fgts && fgtsBaseManual !== null ? fgtsBaseManual : calcBaseFGTSAutomatica());
   const taxaFGTS = decimo?.taxaFGTS ?? ALIQUOTA_FGTS;
   const fgtsVal = encargos.fgts ? roundFiscal(fgtsBase * (taxaFGTS / 100)) : 0;
 
@@ -2799,6 +2829,7 @@ function renderPreview() {
   syncDOMtoVerbas();
   const d = getData();
 
+  renderSelecaoEncargos();
   atualizarTotaisCalculo(d);
   renderMemoriaCalculo(d);
   const reciboDoc = document.getElementById('recibo-doc');
@@ -4429,12 +4460,7 @@ function loadRec(id) {
   const ehDecimo = getTipoFolhaKey(h.folha) === 'decimo';
   verbas = ehDecimo ? [] : (h.verbas||[]).map(v=>({...v, id:Date.now()+Math.random()}));
   encs = !ehDecimo && h.encs ? {...h.encs} : {inss:false,fgts:false,irrf:false};
-  ['inss','fgts','irrf'].forEach(k=>{
-    document.getElementById('tc-'+k).classList.toggle('open',encs[k]);
-    const badge=document.getElementById('badge-'+k);
-    badge.textContent=encs[k]?'Ativado':'Desativado';
-    badge.className='toggle-badge '+(encs[k]?'on':'off');
-  });
+  encsDecimo = ehDecimo && h.decimo && h.encs ? {...h.encs} : {inss:false,fgts:false,irrf:false};
 
   applyTipoFolha();
   if (getTipoFolhaKey(h.folha) === 'ferias') {
@@ -4515,11 +4541,7 @@ function novoRecibo() {
   applyAutoDiasHE();
   verbas=[];
   encs={inss:false,fgts:false,irrf:false};
-  ['inss','fgts','irrf'].forEach(k=>{
-    document.getElementById('tc-'+k).classList.remove('open');
-    const b=document.getElementById('badge-'+k);
-    b.textContent='Desativado'; b.className='toggle-badge off';
-  });
+  encsDecimo={inss:false,fgts:false,irrf:false};
   ensureFixedVerbas();
   if (getTipoFolhaKey() === 'ferias') carregarCamposFeriasDoHistorico({});
   else calc();
@@ -4549,10 +4571,10 @@ function atualizarTotaisCalculo(d) {
     't-desc': fmtBRL(f?.totalDescontos ?? d.totDesc),
     't-liq': fmtBRL(f?.liquido ?? d.liq),
     't-salbase': fmtBRL(d.sal),
-    't-salinss': fmtBRL(f?.totalProventos ?? d.inssBase),
-    't-basefgts': f ? '—' : fmtBRL(d.encs.fgts ? d.fgtsBase : d.totVenc),
-    't-fgts': f ? '—' : fmtBRL(d.fgtsVal),
-    't-baseirrf': fmtBRL(irrf?.baseCalc ?? (f || d.decimo ? 0 : d.calculo.irrfBaseAuto)),
+    't-salinss': d.decimo && !d.encs.inss ? '—' : fmtBRL(f?.totalProventos ?? d.inssBase),
+    't-basefgts': f || (d.decimo && !d.encs.fgts) ? '—' : fmtBRL(d.encs.fgts ? d.fgtsBase : d.totVenc),
+    't-fgts': f || (d.decimo && !d.encs.fgts) ? '—' : fmtBRL(d.fgtsVal),
+    't-baseirrf': d.decimo && !d.encs.irrf ? '—' : fmtBRL(irrf?.baseCalc ?? (f ? 0 : d.calculo.irrfBaseAuto)),
     't-faixairrf': irrf ? `${irrf.aliq}%` : '—'
   };
   for (const [id, valor] of Object.entries(totais)) {
@@ -4711,17 +4733,18 @@ function detalharDecimo(d) {
 
   return [
     [f.titulo, [
+      ...(f.inicio ? [`Data de início: ${formatDateBRFromInput(f.inicio)}`] : []),
       `Salário (${fmtBRL(d.sal)}) + médias e adicionais (${fmtBRL(f.medias)}) = ${fmtBRL(f.remuneracao)}`,
       `${fmtBRL(f.remuneracao)} × ${f.avos}/12${f.primeira ? ' × 50%' : ''} = ${fmtBRL(f.bruto)}`,
       ...(f.primeira ? [] : [`Adiantamento já pago: ${fmtBRL(f.abatimento)}`])
     ]],
     ['INSS', f.primeira
       ? ['Apurado na quitação do 13º.']
-      : detalharINSS(d.inssBase, d.calculo.inssAuto)],
-    ['FGTS', [
+      : detalharINSS(d.inssBase, d.encs.inss ? d.calculo.inssAuto : null)],
+    ['FGTS', d.encs.fgts ? [
       `Base do FGTS: ${fmtBRL(f.bruto)} − ${fmtBRL(f.abatimento)} = ${fmtBRL(d.fgtsBase)}`,
       `${fmtBRL(d.fgtsBase)} × ${f.taxaFGTS}% = ${fmtBRL(d.fgtsVal)} (sem desconto no líquido)`
-    ]],
+    ] : ['Desativado.']],
     ['IRRF', f.primeira ? ['Apurado na quitação do 13º.'] : detalharIRRF({
       baseBruta: f.bruto, baseReducao: f.bruto, inssVal: d.inssVal,
       deducao: d.calculo.deducaoIRRF, calculo: d.calculo.irrf

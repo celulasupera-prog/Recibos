@@ -2346,3 +2346,8 @@ body{font-family:'Lato',sans-serif;background:var(--bg);color:var(--ink);min-hei
 #f-decimo-primeira{width:auto;margin:0;accent-color:var(--accent);}
 #decimo-status{margin:0;color:var(--red);}
 #decimo-status:empty{display:none;}
+
+button.toggle-row{width:100%;text-align:left;font:inherit;}
+button.toggle-row:disabled{cursor:default;opacity:.7;}
+.section-encargos:not(.encargos-decimo) .enc-decimo,
+.section-encargos.encargos-decimo .enc-geral{display:none;}

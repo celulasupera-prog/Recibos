@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/pt.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261207-05">
+<link rel="stylesheet" href="styles.css?v=20261207-06">
 
 </head>
 <body>
@@ -356,6 +356,10 @@
         <div class="field-hint" id="decimo-modo"></div>
       </div>
       <div class="field">
+        <label for="f-decimo-inicio">Data de início</label>
+        <input type="date" id="f-decimo-inicio" oninput="calc()">
+      </div>
+      <div class="field">
         <label for="f-decimo-avos">Avos do 13º</label>
         <input type="number" id="f-decimo-avos" min="1" max="12" step="1" placeholder="1 a 12" oninput="calc()">
       </div>
@@ -364,22 +368,9 @@
         <input type="number" id="f-decimo-medias" min="0" step="0.01" placeholder="0,00" oninput="calc()">
         <div class="field-hint">Informe o valor mensal apurado para compor a remuneração do 13º.</div>
       </div>
-      <div class="field">
-        <label for="f-decimo-fgts">Alíquota do FGTS</label>
-        <select id="f-decimo-fgts" onchange="calc()">
-          <option value="8">8% — padrão</option>
-          <option value="2">2% — aprendiz</option>
-        </select>
-      </div>
-      <div class="fg fg2 dados-decimo-linha" id="decimo-integral-campos">
-        <div class="field">
-          <label for="f-decimo-adiantamento">Adiantamento já pago (R$)</label>
-          <input type="number" id="f-decimo-adiantamento" min="0" step="0.01" placeholder="0,00 se não houve" oninput="calc()">
-        </div>
-        <div class="field">
-          <label for="f-decimo-dependentes">Dependentes para IRRF</label>
-          <input type="number" id="f-decimo-dependentes" min="0" step="1" placeholder="0" oninput="calc()">
-        </div>
+      <div class="field" id="decimo-integral-campos">
+        <label for="f-decimo-adiantamento">Adiantamento já pago (R$)</label>
+        <input type="number" id="f-decimo-adiantamento" min="0" step="0.01" placeholder="0,00 se não houve" oninput="calc()">
       </div>
       <p class="field-hint dados-decimo-linha" id="decimo-status" role="status"></p>
     </div>
@@ -725,7 +716,7 @@
   </div>
 
   <!-- OPCIONAIS: INSS/FGTS/IRRF -->
-  <div class="form-section section-encargos ocultar-no-decimo">
+  <div class="form-section section-encargos" id="sec-encargos">
    <div class="sec-title">
   <div class="sec-title-left">
     <span class="sec-icon">
@@ -738,17 +729,17 @@
   </button>
 </div>
     <div class="card">
-      <div class="toggle-row" onclick="toggleEnc('inss')">
+      <button type="button" class="toggle-row" id="toggle-inss" aria-controls="tc-inss" aria-expanded="false" onclick="toggleEnc('inss')">
         <span class="toggle-label">INSS</span>
         <span class="toggle-badge off" id="badge-inss">Desativado</span>
-      </div>
+      </button>
       <div class="toggle-content" id="tc-inss">
         <div class="fg" style="margin-top:.5rem;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.75rem">
           <div class="field">
             <label>Alíquota INSS (%)</label>
             <input type="text" id="f-inss-aliq" class="calc" placeholder="Auto" readonly>
           </div>
-          <div class="field">
+          <div class="field enc-geral">
             <label>INSS Manual (R$)</label>
             <input type="number" id="f-inss-manual" placeholder="Opcional" step="0.01" oninput="calc()">
             <div class="field-hint">Se preenchido, substitui o cálculo por alíquota</div>
@@ -760,32 +751,39 @@
         </div>
       </div>
 
-      <div class="toggle-row" onclick="toggleEnc('fgts')" style="margin-top:.5rem">
+      <button type="button" class="toggle-row" id="toggle-fgts" aria-controls="tc-fgts" aria-expanded="false" onclick="toggleEnc('fgts')" style="margin-top:.5rem">
         <span class="toggle-label">FGTS</span>
         <span class="toggle-badge off" id="badge-fgts">Desativado</span>
-      </div>
+      </button>
       <div class="toggle-content" id="tc-fgts">
         <div class="fg" style="margin-top:.5rem;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.75rem">
-          <div class="field">
+          <div class="field enc-decimo">
+            <label for="f-decimo-fgts">Alíquota do FGTS</label>
+            <select id="f-decimo-fgts" onchange="calc()">
+              <option value="8">8% — padrão</option>
+              <option value="2">2% — aprendiz</option>
+            </select>
+          </div>
+          <div class="field enc-geral">
             <label>Base FGTS (R$)</label>
             <input type="number" id="f-fgts-base" placeholder="Auto" step="0.01" oninput="calc()">
             <div class="field-hint">Deixe vazio para usar total de vencimentos</div>
           </div>
           <div class="field">
-            <label>FGTS do Mês (R$)</label>
+            <label>FGTS (R$)</label>
             <input type="text" id="f-fgts-val" class="calc" readonly>
-            <div class="field-hint">8% sobre a base</div>
+            <div class="field-hint enc-geral">8% sobre a base</div>
           </div>
         </div>
       </div>
 
-      <div class="toggle-row" onclick="toggleEnc('irrf')" style="margin-top:.5rem">
+      <button type="button" class="toggle-row" id="toggle-irrf" aria-controls="tc-irrf" aria-expanded="false" onclick="toggleEnc('irrf')" style="margin-top:.5rem">
         <span class="toggle-label">IRRF</span>
         <span class="toggle-badge off" id="badge-irrf">Desativado</span>
-      </div>
+      </button>
       <div class="toggle-content" id="tc-irrf">
         <div class="fg fg2" style="margin-top:.5rem">
-          <div class="field">
+          <div class="field enc-geral">
             <label>Base IRRF (R$)</label>
             <input type="number" id="f-irrf-base" placeholder="Auto" step="0.01" oninput="calc()">
             <div class="field-hint">Auto = Base tributável - maior dedução entre simplificado e (INSS + dependentes)</div>
@@ -796,7 +794,11 @@
           </div>
         </div>
         <div class="fg" style="margin-top:.5rem;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.75rem">
-          <div class="field">
+          <div class="field enc-decimo">
+            <label for="f-decimo-dependentes">Dependentes (IRRF)</label>
+            <input type="number" id="f-decimo-dependentes" min="0" step="1" placeholder="0" oninput="calc()">
+          </div>
+          <div class="field enc-geral">
             <label>Dependentes (IRRF)</label>
             <input type="number" id="f-irrf-dependentes" min="0" step="1" placeholder="0" oninput="calc()">
           </div>
@@ -1171,7 +1173,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=20261207-05"></script>
+<script src="app.js?v=20261207-06"></script>
 
 </body>
 </html>
