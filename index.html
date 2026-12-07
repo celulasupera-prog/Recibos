@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/pt.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261207-03">
+<link rel="stylesheet" href="styles.css?v=20261207-05">
 
 </head>
 <body>
@@ -347,14 +347,51 @@
       </select>
     </div>
 
-    <div class="field" style="grid-column:1/-1">
+    <div class="fg fg2 dados-decimo" id="dados-decimo" hidden>
+      <div class="field dados-decimo-linha">
+        <label class="decimo-check" for="f-decimo-primeira">
+          <input type="checkbox" id="f-decimo-primeira" onchange="calc()">
+          Adiantamento
+        </label>
+        <div class="field-hint" id="decimo-modo"></div>
+      </div>
+      <div class="field">
+        <label for="f-decimo-avos">Avos do 13º</label>
+        <input type="number" id="f-decimo-avos" min="1" max="12" step="1" placeholder="1 a 12" oninput="calc()">
+      </div>
+      <div class="field">
+        <label for="f-decimo-medias">Médias e adicionais (R$)</label>
+        <input type="number" id="f-decimo-medias" min="0" step="0.01" placeholder="0,00" oninput="calc()">
+        <div class="field-hint">Informe o valor mensal apurado para compor a remuneração do 13º.</div>
+      </div>
+      <div class="field">
+        <label for="f-decimo-fgts">Alíquota do FGTS</label>
+        <select id="f-decimo-fgts" onchange="calc()">
+          <option value="8">8% — padrão</option>
+          <option value="2">2% — aprendiz</option>
+        </select>
+      </div>
+      <div class="fg fg2 dados-decimo-linha" id="decimo-integral-campos">
+        <div class="field">
+          <label for="f-decimo-adiantamento">Adiantamento já pago (R$)</label>
+          <input type="number" id="f-decimo-adiantamento" min="0" step="0.01" placeholder="0,00 se não houve" oninput="calc()">
+        </div>
+        <div class="field">
+          <label for="f-decimo-dependentes">Dependentes para IRRF</label>
+          <input type="number" id="f-decimo-dependentes" min="0" step="1" placeholder="0" oninput="calc()">
+        </div>
+      </div>
+      <p class="field-hint dados-decimo-linha" id="decimo-status" role="status"></p>
+    </div>
+
+    <div class="field ocultar-no-decimo" style="grid-column:1/-1">
       <label style="display:flex;align-items:center;gap:.45rem;text-transform:none;font-size:.8rem;letter-spacing:0;color:var(--ink)">
         <input type="checkbox" id="f-periodo-parcial" onchange="togglePeriodoParcial()">
         Funcionário iniciou no meio do mês (calcular por intervalo de dias)
       </label>
     </div>
 
-    <div class="fg fg2" id="f-periodo-parcial-wrap" style="display:none;grid-column:1/-1">
+    <div class="fg fg2 ocultar-no-decimo" id="f-periodo-parcial-wrap" style="display:none;grid-column:1/-1">
       <div class="field">
         <label>Data início</label>
         <input type="date" id="f-periodo-inicio" oninput="applyAutoDiasHE();calc()">
@@ -562,19 +599,19 @@
         <input type="text" id="f-sal" placeholder="R$ 3.500,00" inputmode="decimal" onfocus="prepareCurrencyField(this)" oninput="calc()" onblur="formatCurrencyField(this);calc()">
       </div>
 
-      <div class="field">
+      <div class="field ocultar-no-decimo">
         <label>Dias Trabalhados</label>
         <input type="number" id="f-dias" placeholder="28" min="1" max="31" oninput="calc()">
       </div>
 
-      <div class="field">
+      <div class="field ocultar-no-decimo">
         <label>Dias no Mês</label>
         <input type="number" id="f-diasmes" placeholder="28" min="28" max="31" oninput="calc()">
         <div class="field-hint">Auto pelo mês selecionado</div>
       </div>
     </div>
 
-    <div class="fg fg2" style="margin-top:.5rem">
+    <div class="fg fg2 ocultar-no-decimo" style="margin-top:.5rem">
       <div class="field">
         <label>Dias Úteis (HE)</label>
         <input type="number" id="f-diasuteis" placeholder="24" min="0" max="31" oninput="calc()">
@@ -588,7 +625,7 @@
       </div>
     </div>
 
-    <div class="fg fg3" style="margin-top:.5rem">
+    <div class="fg fg3 ocultar-no-decimo" style="margin-top:.5rem">
       <div class="field">
         <label>Salário/Dia (R$)</label>
         <input type="text" id="f-saldia" class="calc" readonly>
@@ -653,7 +690,7 @@
 </div>
  
   <!-- VERBAS -->
-  <div class="form-section section-verbas">
+  <div class="form-section section-verbas ocultar-no-decimo">
     <div class="sec-title">
   <div class="sec-title-left">
     <span class="sec-icon">
@@ -688,7 +725,7 @@
   </div>
 
   <!-- OPCIONAIS: INSS/FGTS/IRRF -->
-  <div class="form-section section-encargos">
+  <div class="form-section section-encargos ocultar-no-decimo">
    <div class="sec-title">
   <div class="sec-title-left">
     <span class="sec-icon">
@@ -1134,7 +1171,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=20261207-03"></script>
+<script src="app.js?v=20261207-05"></script>
 
 </body>
 </html>

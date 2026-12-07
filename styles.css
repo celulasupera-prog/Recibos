@@ -2332,10 +2332,17 @@ body{font-family:'Lato',sans-serif;background:var(--bg);color:var(--ink);min-hei
 
 .dados-recibo-mensal{grid-column:1/-1;}
 .dados-recibo-mensal[hidden]{display:none;}
-.recibo-doc.preview-pdf-mensal{padding:0;border:0;background:#fff;}
-.preview-pdf-mensal iframe{display:block;width:100%;aspect-ratio:210/297;border:0;}
+.recibo-doc.preview-pdf-vetorial{padding:0;border:0;background:#fff;}
+.preview-pdf-vetorial iframe{display:block;width:100%;aspect-ratio:210/297;border:0;}
 .preview-pdf-status{display:block;padding:1rem;font-size:.85rem;text-align:center;}
 
 @media (max-width:520px){
   .dados-recibo-mensal{grid-template-columns:repeat(2,minmax(0,1fr));}
 }
+
+.dados-decimo,.dados-decimo-linha{grid-column:1/-1;}
+.dados-decimo[hidden],#decimo-integral-campos[hidden],.modo-decimo-oculto{display:none !important;}
+.field .decimo-check{display:flex;align-items:center;gap:.5rem;text-transform:none;font-size:.85rem;}
+#f-decimo-primeira{width:auto;margin:0;accent-color:var(--accent);}
+#decimo-status{margin:0;color:var(--red);}
+#decimo-status:empty{display:none;}

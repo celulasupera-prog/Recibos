@@ -1206,8 +1206,13 @@ function getTipoFolhaSelecionado() {
   return document.getElementById('f-folha')?.value || 'Folha Mensal';
 }
 
+function usaModeloReciboVetorial(tipoFolha) {
+  return ['Folha Mensal', 'Adiantamento', '13º Salário', 'Pro Labore'].includes(tipoFolha);
+}
+
 function getTipoFolhaKey(tipoFolha = getTipoFolhaSelecionado()) {
   const s = String(tipoFolha || '').trim().toLowerCase();
+  if (s === '13º salário') return 'decimo';
 
   if (s.includes('pro labore') || s.includes('pró labore') || s.includes('pro-labore')) {
     return 'prolabore';
@@ -1273,6 +1278,8 @@ function syncFolhaModelVerbas() {
     'proLabore'
   ]);
 
+  if (tipoKey === 'decimo') return;
+
   if (tipoKey === 'ferias') {
     verbas = verbas.filter(v => !autoTypesControlados.has(v.autoType));
     return;
@@ -1308,7 +1315,11 @@ function syncFolhaModelVerbas() {
 
 function applyTipoFolha() {
   const tipoKey = getTipoFolhaKey();
-  document.getElementById('dados-recibo-mensal').hidden = getTipoFolhaSelecionado() !== 'Folha Mensal';
+  document.getElementById('dados-recibo-mensal').hidden = !usaModeloReciboVetorial(getTipoFolhaSelecionado());
+  document.getElementById('dados-decimo').hidden = tipoKey !== 'decimo';
+  document.querySelectorAll('.ocultar-no-decimo').forEach(el => {
+    el.classList.toggle('modo-decimo-oculto', tipoKey === 'decimo');
+  });
 
   document.querySelectorAll('.ferias-extra-fields').forEach(el => {
   el.style.display = tipoKey === 'ferias' ? '' : 'none';
@@ -1352,6 +1363,8 @@ function ensureFixedVerbas() {
   ['diasnormais', 'dsrhe', 'proLabore'].forEach(dedupeByAutoType);
 
   const tipoKey = getTipoFolhaKey();
+
+  if (tipoKey === 'decimo') return;
 
   if (tipoKey === 'ferias') {
     syncFolhaModelVerbas();
@@ -1449,8 +1462,7 @@ function calcBaseFGTSAutomatica() {
   return roundFiscal(getVerbasParaTotais().reduce((s, v) => s + (verbaIncideFGTS(v) ? (parseFloat(v.venc) || 0) : 0), 0));
 }
 
-function calcDeducaoBaseIRRF(inssVal) {
-  const dependentes = parseInt(document.getElementById('f-irrf-dependentes')?.value, 10) || 0;
+function calcDeducaoBaseIRRF(inssVal, dependentes = parseInt(document.getElementById('f-irrf-dependentes')?.value, 10) || 0) {
   const valorPorDependente = 189.59;
   const deducaoDependentes = roundFiscal(dependentes * valorPorDependente);
   const deducaoLegal = roundFiscal((inssVal || 0) + deducaoDependentes);
@@ -1708,6 +1720,10 @@ function applyAutoDiasHE() {
 
 // ── CALC ──
 function calc() {
+  if (getTipoFolhaKey() === 'decimo') {
+    renderPreview();
+    return;
+  }
 
   ensureFixedVerbas();
   
@@ -1984,6 +2000,78 @@ function lerValorOpcional(id) {
   return Number.isFinite(valor) ? valor : null;
 }
 
+function lerDadosDecimo(sal, competencia) {
+  const primeira = document.getElementById('f-decimo-primeira').checked;
+  const avos = lerValorOpcional('f-decimo-avos');
+  const medias = lerValorOpcional('f-decimo-medias') ?? 0;
+  const recebido = lerValorOpcional('f-decimo-adiantamento');
+  const dependentes = lerValorOpcional('f-decimo-dependentes') ?? 0;
+  const taxaFGTS = Number(document.getElementById('f-decimo-fgts').value) === 2 ? 2 : 8;
+  const remuneracao = roundFiscal(sal + medias);
+  const avosValidos = Number.isInteger(avos) && avos >= 1 && avos <= 12;
+  const valorProporcional = avosValidos ? remuneracao * avos / 12 : 0;
+  const bruto = roundFiscal(primeira ? valorProporcional / 2 : valorProporcional);
+  const abatimento = primeira ? 0 : roundFiscal(recebido ?? 0);
+  const baseFGTS = Math.max(roundFiscal(bruto - abatimento), 0);
+  const anoTabelaValido = competencia.startsWith('2026-');
+  let erro = '';
+
+  if (!avosValidos) erro = 'Informe de 1 a 12 avos do 13º.';
+  else if (sal < 0 || medias < 0 || remuneracao <= 0) erro = 'Informe uma remuneração válida para o 13º.';
+  else if (!competencia) erro = 'Informe a competência do recibo de 13º.';
+  else if (!primeira && (recebido === null || recebido < 0)) {
+    erro = 'Informe o adiantamento já pago. Use 0,00 se não houve adiantamento.';
+  } else if (!primeira && abatimento > bruto) {
+    erro = 'O adiantamento informado supera o 13º bruto. Confira os valores.';
+  } else if (!primeira && (!Number.isInteger(dependentes) || dependentes < 0)) {
+    erro = 'Informe um número inteiro de dependentes, igual ou maior que zero.';
+  } else if (!primeira && !anoTabelaValido) {
+    erro = 'O cálculo automático do INSS e do IRRF do 13º está disponível para 2026.';
+  }
+
+  const rubricas = [{
+    cod: primeira ? '5504' : '5001',
+    desc: primeira ? '13º SALÁRIO - ADIANTAMENTO' : '13º SALÁRIO INTEGRAL',
+    ref: avosValidos ? `${avos}/12` : '',
+    tipo: 'venc',
+    venc: bruto, desc2: 0,
+    incideINSS: !primeira, incideIRRF: !primeira, incideFGTS: true
+  }];
+  if (abatimento > 0) {
+    rubricas.push({
+      cod: '9214', desc: 'DESCONTO DO ADIANTAMENTO DO 13º', tipo: 'desc',
+      venc: 0, desc2: abatimento, incideINSS: false, incideIRRF: false, incideFGTS: true
+    });
+  }
+
+  return {
+    primeira, avos, medias, recebido, dependentes, taxaFGTS, remuneracao, bruto, abatimento, baseFGTS,
+    anoTabelaValido, erro, rubricas,
+    titulo: primeira ? '13º Salário - Adiantamento' : '13º Salário - Integral'
+  };
+}
+
+function restaurarCamposDecimo(dados = {}) {
+  document.getElementById('f-decimo-primeira').checked = dados.primeira === true;
+  const campos = {
+    'f-decimo-avos': dados.avos,
+    'f-decimo-medias': dados.medias,
+    'f-decimo-adiantamento': dados.recebido,
+    'f-decimo-dependentes': dados.dependentes,
+    'f-decimo-fgts': dados.taxaFGTS ?? ALIQUOTA_FGTS
+  };
+  for (const [id, valor] of Object.entries(campos)) {
+    document.getElementById(id).value = valor ?? '';
+  }
+}
+
+function validarEmissaoDecimo(d) {
+  if (!d.decimo) return true;
+  const erro = d.decimo.erro || ((!d.emp || !d.func) ? 'Preencha empresa e funcionário!' : '');
+  if (erro) toast(erro, 'err');
+  return !erro;
+}
+
 function getData() {
   const sal = parseN(document.getElementById('f-sal').value)||0;
   const diasMes = parseFloat(document.getElementById('f-diasmes').value)||30;
@@ -1992,30 +2080,43 @@ function getData() {
   const diasDSR = parseFloat(document.getElementById('f-diasdsr').value)||0;
   const salDia = sal / diasMes, salHora = sal / (configParams.horasMes || 220), valDias = salDia * dias;
 
-  const verbasTotais = getVerbasParaTotais();
+  const comp = document.getElementById('f-comp').value;
+  const decimo = getTipoFolhaKey() === 'decimo' ? lerDadosDecimo(sal, comp) : null;
+  const encargos = decimo
+    ? { inss: !decimo.primeira && decimo.anoTabelaValido, fgts: true, irrf: !decimo.primeira && decimo.anoTabelaValido }
+    : encs;
+  const lancamentos = decimo?.rubricas ?? verbas;
+  const verbasTotais = getVerbasParaTotais(lancamentos);
   let totVenc = verbasTotais.reduce((s,v)=>s+(v.venc||0),0);
   let totDesc = verbasTotais.reduce((s, v) => s + getValorDescontoVerba(v), 0);
 
-  const inssBase = calcBaseINSSAutomatica();
+  const inssBase = decimo ? (decimo.primeira ? 0 : decimo.bruto) : calcBaseINSSAutomatica();
   const inssAuto = calcINSSPorTipoFolha(inssBase);
-  const inssManual = lerValorOpcional('f-inss-manual');
-  const inssVal = encs.inss ? roundFiscal(inssManual ?? inssAuto.valor) : 0;
+  const inssManual = decimo ? null : lerValorOpcional('f-inss-manual');
+  const inssVal = encargos.inss ? roundFiscal(inssManual ?? inssAuto.valor) : 0;
   totDesc += inssVal;
 
-  const fgtsBaseManual = lerValorOpcional('f-fgts-base');
-  const fgtsBase = encs.fgts && fgtsBaseManual !== null ? fgtsBaseManual : calcBaseFGTSAutomatica();
-  const fgtsVal = encs.fgts ? roundFiscal(fgtsBase * (ALIQUOTA_FGTS / 100)) : 0;
+  const fgtsBaseManual = decimo ? null : lerValorOpcional('f-fgts-base');
+  const fgtsBase = decimo?.baseFGTS
+    ?? (encargos.fgts && fgtsBaseManual !== null ? fgtsBaseManual : calcBaseFGTSAutomatica());
+  const taxaFGTS = decimo?.taxaFGTS ?? ALIQUOTA_FGTS;
+  const fgtsVal = encargos.fgts ? roundFiscal(fgtsBase * (taxaFGTS / 100)) : 0;
 
-  const deducaoIRRF = calcDeducaoBaseIRRF(inssVal);
-  const irrfBaseManual = lerValorOpcional('f-irrf-base');
-  const irrfBaseBruta = calcBaseIRRFBruta();
-  const irrfBaseAuto = calcBaseIRRFAutomatica(deducaoIRRF.valor);
-  const irrfBase = encs.irrf ? irrfBaseManual ?? irrfBaseAuto : 0;
-  const irrf = encs.irrf ? { ...calcIRRF(irrfBase, irrfBaseBruta), baseBruta: irrfBaseBruta } : null;
+  const deducaoIRRF = calcDeducaoBaseIRRF(inssVal, decimo?.dependentes);
+  const irrfBaseManual = decimo ? null : lerValorOpcional('f-irrf-base');
+  const irrfBaseBruta = decimo ? (decimo.primeira ? 0 : decimo.bruto) : calcBaseIRRFBruta();
+  const irrfBaseAuto = decimo
+    ? Math.max(roundFiscal(irrfBaseBruta - deducaoIRRF.valor), 0)
+    : calcBaseIRRFAutomatica(deducaoIRRF.valor);
+  const irrfBase = encargos.irrf ? irrfBaseManual ?? irrfBaseAuto : 0;
+  const irrf = encargos.irrf ? { ...calcIRRF(irrfBase, irrfBaseBruta), baseBruta: irrfBaseBruta } : null;
   const irrfVal = irrf?.val ?? 0;
   totDesc += irrfVal;
+  const liq = decimo ? roundFiscal(totVenc - totDesc) : totVenc - totDesc;
+  if (decimo && !decimo.erro && liq < 0) {
+    decimo.erro = 'Os descontos superam o 13º bruto. Confira o adiantamento e os descontos.';
+  }
 
-  const comp = document.getElementById('f-comp').value;
   const compFmt = comp ? (() => { const [y,m]=comp.split('-'); const meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro']; return meses[parseInt(m)-1]+' de '+y; })() : '';
 
   const admissao = document.getElementById('f-admissao').value;
@@ -2041,12 +2142,13 @@ function getData() {
     comp: compFmt,
     admissao: admFmt,
     sal, dias, diasMes, diasUteis, diasDSR, salDia, salHora, valDias,
-    verbas: verbas.map(v=>({...v})),
-    totVenc, totDesc, liq: totVenc-totDesc,
+    verbas: lancamentos.map(v=>({...v})),
+    decimo,
+    totVenc, totDesc, liq,
     inssBase, inssAliq: inssAuto.aliq, inssVal, fgtsBase, fgtsVal, irrfBase, irrfVal,
     irrfFaixa: irrf?.aliq ?? 0,
     calculo: { inssManual, inssAuto, fgtsBaseManual, deducaoIRRF, irrfBaseManual, irrfBaseAuto, irrf },
-    encs: {...encs},
+    encs: {...encargos},
     savedAt: new Date().toISOString()
   };
 }
@@ -2700,12 +2802,19 @@ function renderPreview() {
   atualizarTotaisCalculo(d);
   renderMemoriaCalculo(d);
   const reciboDoc = document.getElementById('recibo-doc');
-  const mensal = d.folha === 'Folha Mensal' && !!jsPDF;
-  clearTimeout(previaMensalTimer);
-  if (!mensal) {
-    liberarPDFReciboMensal();
+  const vetorial = usaModeloReciboVetorial(d.folha) && !!jsPDF;
+  if (d.decimo) {
+    document.getElementById('decimo-integral-campos').hidden = d.decimo.primeira;
+    document.getElementById('decimo-modo').textContent = d.decimo.primeira
+      ? 'Adiantamento. Use o salário do mês anterior ao pagamento.'
+      : 'Integral (quitação). Use o salário de dezembro e informe o adiantamento já pago.';
+    document.getElementById('decimo-status').textContent = d.decimo.erro;
+  }
+  clearTimeout(previaVetorialTimer);
+  if (!vetorial) {
+    liberarPDFReciboVetorial();
     delete reciboDoc.dataset.pdfUrl;
-    reciboDoc.classList.remove('preview-pdf-mensal');
+    reciboDoc.classList.remove('preview-pdf-vetorial');
   }
 
   if (getTipoFolhaKey(d.folha) === 'ferias') {
@@ -2734,7 +2843,12 @@ function renderPreview() {
   atualizarPreviewFeriasPager();
   
   reciboDoc.classList.remove('recibo-ferias-doc', 'preview-extra-ferias-doc', 'ferias-preview-changing');
-  if (mensal) renderPreviewMensal(reciboDoc, d);
+  if (d.decimo?.erro) {
+    liberarPDFReciboVetorial();
+    delete reciboDoc.dataset.pdfUrl;
+    reciboDoc.classList.remove('preview-pdf-vetorial');
+    reciboDoc.textContent = d.decimo.erro;
+  } else if (vetorial) renderPreviewVetorial(reciboDoc, d);
   else reciboDoc.innerHTML = buildViaHTML(d) + buildViaHTML(d);
 }
 
@@ -2754,7 +2868,7 @@ function syncDOMtoVerbas() {
   });
 }
 
-function obterRubricasRecibo(d, mensal = false) {
+function obterRubricasRecibo(d, vetorial = false) {
   const rowsData = [];
   const verbasRecibo = d.verbas.filter(v => v.exibirNoRecibo !== false);
 
@@ -2815,9 +2929,9 @@ function obterRubricasRecibo(d, mensal = false) {
 // 🔥 ENCARGOS COMO LINHAS DE DESCONTO/INFORMATIVO NO RECIBO
 if (d.encs.inss && d.inssVal > 0) {
   rowsData.push({
-    cod: mensal ? '998' : '9981',
-    desc: mensal ? 'I.N.S.S.' : 'DESCONTO INSS',
-    ref: d.inssAliq > 0 ? fmtN2(d.inssAliq) + (mensal ? '' : '%') : '',
+    cod: vetorial ? '998' : '9981',
+    desc: vetorial ? 'I.N.S.S.' : 'DESCONTO INSS',
+    ref: d.inssAliq > 0 ? fmtN2(d.inssAliq) + (vetorial ? '' : '%') : '',
     venc:'',
     descv:fmtN2(d.inssVal)
   });
@@ -2833,7 +2947,7 @@ if (d.encs.irrf && d.irrfVal > 0) {
   });
 }
 
-if (!mensal && d.encs.fgts && d.fgtsVal > 0) {
+if (!vetorial && d.encs.fgts && d.fgtsVal > 0) {
   rowsData.push({
     cod:'9983',
     desc:'FGTS (INFORMATIVO)',
@@ -2876,7 +2990,7 @@ function buildViaHTML(d) {
             </div>
           </div>
           <div class="rec-header-right">
-            <div class="rec-folha">${d.folha||'Folha Mensal'}</div>
+            <div class="rec-folha">${d.decimo?.titulo || d.folha || 'Folha Mensal'}</div>
             <div class="rec-comp">${d.comp||'—'}</div>
           </div>
         </div>
@@ -2971,7 +3085,7 @@ function buildViaHTML(d) {
 </div>`;
 }
 
-function criarPDFReciboMensal(d, rubricas) {
+function criarPDFReciboVetorial(d, rubricas) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true, putOnlyUsedFonts: true });
   doc.setProperties({ title: 'Recibo de Pagamento' });
   doc.setLineWidth(0.23);
@@ -3008,9 +3122,9 @@ function criarPDFReciboMensal(d, rubricas) {
       linha(0.47, 13.39, 180.29, 13.39);
       texto(d.emp, 2.37, 3.45, { largura: 176 });
       texto(d.cnpj ? `CNPJ:   ${d.cnpj}` : '', 2.37, 7.25, { largura: 82 });
-      texto(cab.centroCusto ? `CC: ${cab.centroCusto}` : '', 88.18, 7.25, { largura: 62 });
+      texto(cab.centroCusto ? `CC: ${cab.centroCusto}` : '', 88.18, 7.25, { largura: 44 });
       texto(d.tipo, 110.3, 11.06, { alinhar: 'center', largura: 35 });
-      texto(d.folha, 178.92, 7.25, { alinhar: 'right', largura: 26 });
+      texto(d.decimo?.titulo ?? d.folha, 178.92, 7.25, { alinhar: 'right', largura: 45 });
       texto(d.comp, 178.92, 11.06, { alinhar: 'right', largura: 50 });
 
       rotulo('Código', 9, 14.97, 4.5);
@@ -3089,38 +3203,38 @@ function criarPDFReciboMensal(d, rubricas) {
   return doc;
 }
 
-let previaMensalTimer;
-let pdfMensalAtual = null;
+let previaVetorialTimer;
+let pdfVetorialAtual = null;
 
-function obterPDFReciboMensal(d) {
+function obterPDFReciboVetorial(d) {
   const { rowsData } = obterRubricasRecibo(d, true);
   const chave = JSON.stringify([
-    rowsData, d.identificacaoMensal, d.emp, d.cnpj, d.func, d.cargo, d.tipo, d.folha, d.comp, d.admissao,
+    rowsData, d.identificacaoMensal, d.emp, d.cnpj, d.func, d.cargo, d.tipo, d.decimo?.titulo ?? d.folha, d.comp, d.admissao,
     d.totVenc, d.totDesc, d.liq, d.sal, d.encs, d.inssBase, d.fgtsBase, d.fgtsVal, d.irrfBase, d.irrfFaixa
   ]);
-  if (pdfMensalAtual?.chave !== chave) {
-    const doc = criarPDFReciboMensal(d, rowsData);
+  if (pdfVetorialAtual?.chave !== chave) {
+    const doc = criarPDFReciboVetorial(d, rowsData);
     const url = URL.createObjectURL(doc.output('blob'));
-    liberarPDFReciboMensal();
-    pdfMensalAtual = { chave, url };
+    liberarPDFReciboVetorial();
+    pdfVetorialAtual = { chave, url };
   }
-  return pdfMensalAtual;
+  return pdfVetorialAtual;
 }
 
-function liberarPDFReciboMensal() {
-  if (pdfMensalAtual) URL.revokeObjectURL(pdfMensalAtual.url);
-  pdfMensalAtual = null;
+function liberarPDFReciboVetorial() {
+  if (pdfVetorialAtual) URL.revokeObjectURL(pdfVetorialAtual.url);
+  pdfVetorialAtual = null;
 }
 
-function renderPreviewMensal(container, d) {
-  if (!container.classList.contains('preview-pdf-mensal')) {
-    container.classList.add('preview-pdf-mensal');
+function renderPreviewVetorial(container, d) {
+  if (!container.classList.contains('preview-pdf-vetorial')) {
+    container.classList.add('preview-pdf-vetorial');
     container.innerHTML = '<p class="preview-pdf-status">Preparando prévia do recibo…</p>';
   }
 
-  previaMensalTimer = setTimeout(() => {
+  previaVetorialTimer = setTimeout(() => {
     try {
-      const { url } = obterPDFReciboMensal(d);
+      const { url } = obterPDFReciboVetorial(d);
       if (container.dataset.pdfUrl === url) return;
 
       if (navigator.pdfViewerEnabled === false) {
@@ -3135,7 +3249,7 @@ function renderPreviewMensal(container, d) {
         let frame = container.querySelector('iframe');
         if (!frame) {
           frame = document.createElement('iframe');
-          frame.title = 'Pré-visualização do recibo mensal em PDF';
+          frame.title = 'Pré-visualização do recibo em PDF';
           container.replaceChildren(frame);
         }
         frame.src = `${url}#toolbar=0&navpanes=0&view=FitH`;
@@ -3143,8 +3257,8 @@ function renderPreviewMensal(container, d) {
 
       container.dataset.pdfUrl = url;
     } catch (erro) {
-      console.error('Erro ao preparar a prévia do recibo mensal:', erro);
-      container.textContent = 'Não foi possível carregar a prévia do recibo mensal.';
+      console.error('Erro ao preparar a prévia do recibo:', erro);
+      container.textContent = 'Não foi possível carregar a prévia do recibo.';
     }
   }, 180);
 }
@@ -3565,10 +3679,12 @@ async function gerarPDF() {
 
   syncDOMtoVerbas();
   const d = getData();
-  const fname = `recibo-${(d.func || 'funcionario').replace(/ /g, '-').toLowerCase()}-${(d.comp || '').replace(/ /g, '-')}.pdf`;
-  if (d.folha === 'Folha Mensal' && jsPDF) {
+  if (!validarEmissaoDecimo(d)) return;
+  const sufixo = d.decimo ? (d.decimo.primeira ? '-13o-adiantamento' : '-13o-integral') : '';
+  const fname = `recibo-${(d.func || 'funcionario').replace(/ /g, '-').toLowerCase()}-${(d.comp || '').replace(/ /g, '-')}${sufixo}.pdf`;
+  if (usaModeloReciboVetorial(d.folha) && jsPDF) {
     try {
-      const { url } = obterPDFReciboMensal(d);
+      const { url } = obterPDFReciboVetorial(d);
       const link = document.createElement('a');
       link.href = url;
       link.download = fname;
@@ -3577,7 +3693,7 @@ async function gerarPDF() {
       link.remove();
       toast('PDF gerado!');
     } catch (erro) {
-      console.error('Erro ao gerar o PDF mensal:', erro);
+      console.error('Erro ao gerar o PDF:', erro);
       toast('Erro ao gerar o PDF!', 'err');
     }
     return;
@@ -3739,6 +3855,7 @@ async function sbFetch(path, options={}) {
 // ── SAVE / HIST ──
 async function salvar() {
   const d = getData();
+  if (!validarEmissaoDecimo(d)) return;
 
   if (!d.emp || !d.func) {
     toast('Preencha empresa e funcionário!', 'err');
@@ -4140,6 +4257,10 @@ function getHistoricoTipoInfo(folha) {
     };
   }
 
+  if (tipoKey === 'decimo') {
+    return { key: 'decimo', label: '13º Salário', badge: '13º SALÁRIO', cls: 'hist-badge-mensal' };
+  }
+
   return {
     key: 'mensal',
     label: 'Folha Mensal',
@@ -4179,6 +4300,10 @@ function renderHist() {
 
       <button class="hist-filter-btn ${historicoTipoFiltro === 'mensal' ? 'active' : ''}" onclick="setHistoricoTipoFiltro('mensal')">
         Folha Mensal <span>${totaisPorTipo.mensal || 0}</span>
+      </button>
+
+      <button class="hist-filter-btn ${historicoTipoFiltro === 'decimo' ? 'active' : ''}" onclick="setHistoricoTipoFiltro('decimo')">
+        13º Salário <span>${totaisPorTipo.decimo || 0}</span>
       </button>
 
       <button class="hist-filter-btn ${historicoTipoFiltro === 'ferias' ? 'active' : ''}" onclick="setHistoricoTipoFiltro('ferias')">
@@ -4225,7 +4350,7 @@ function renderHist() {
 
         <div class="hc-emp">${h.emp || '—'}</div>
         <div class="hc-func">${h.func || '—'} · ${h.cargo || '—'}</div>
-        <div class="hc-comp">${h.comp || '—'} · ${h.folha || '—'}</div>
+        <div class="hc-comp">${h.comp || '—'} · ${h.decimo?.titulo || h.folha || '—'}</div>
 
         ${gozoLinha}
 
@@ -4299,9 +4424,11 @@ function loadRec(id) {
 
   document.getElementById('f-tipo').value = h.tipo||'Mensalista';
   document.getElementById('f-folha').value = h.folha||'Folha Mensal';
+  restaurarCamposDecimo(h.decimo ?? undefined);
 
-  verbas = (h.verbas||[]).map(v=>({...v, id:Date.now()+Math.random()}));
-  encs = {...(h.encs||{inss:false,fgts:false,irrf:false})};
+  const ehDecimo = getTipoFolhaKey(h.folha) === 'decimo';
+  verbas = ehDecimo ? [] : (h.verbas||[]).map(v=>({...v, id:Date.now()+Math.random()}));
+  encs = !ehDecimo && h.encs ? {...h.encs} : {inss:false,fgts:false,irrf:false};
   ['inss','fgts','irrf'].forEach(k=>{
     document.getElementById('tc-'+k).classList.toggle('open',encs[k]);
     const badge=document.getElementById('badge-'+k);
@@ -4368,6 +4495,7 @@ async function delRec(id){
 
 function novoRecibo() {
   editId=null;
+  restaurarCamposDecimo();
   Object.values(CAMPOS_RECIBO_MENSAL).forEach(id => { document.getElementById(id).value = ''; });
   ['f-emp','f-cnpj','f-func','f-cargo','f-sal','f-dias','f-admissao','f-inss-aliq','f-inss-manual','f-inss-val','f-fgts-base','f-fgts-val','f-irrf-base','f-irrf-faixa','f-irrf-val','f-irrf-dependentes','f-irrf-deducao','f-periodo-inicio','f-periodo-fim'].forEach(id=>{
     const e=document.getElementById(id); if(e) e.value='';
@@ -4424,7 +4552,7 @@ function atualizarTotaisCalculo(d) {
     't-salinss': fmtBRL(f?.totalProventos ?? d.inssBase),
     't-basefgts': f ? '—' : fmtBRL(d.encs.fgts ? d.fgtsBase : d.totVenc),
     't-fgts': f ? '—' : fmtBRL(d.fgtsVal),
-    't-baseirrf': fmtBRL(irrf?.baseCalc ?? (f ? 0 : d.calculo.irrfBaseAuto)),
+    't-baseirrf': fmtBRL(irrf?.baseCalc ?? (f || d.decimo ? 0 : d.calculo.irrfBaseAuto)),
     't-faixairrf': irrf ? `${irrf.aliq}%` : '—'
   };
   for (const [id, valor] of Object.entries(totais)) {
@@ -4577,9 +4705,35 @@ function detalharFolha(d) {
   ];
 }
 
+function detalharDecimo(d) {
+  const f = d.decimo;
+  if (f.erro) return [[f.titulo, [f.erro]]];
+
+  return [
+    [f.titulo, [
+      `Salário (${fmtBRL(d.sal)}) + médias e adicionais (${fmtBRL(f.medias)}) = ${fmtBRL(f.remuneracao)}`,
+      `${fmtBRL(f.remuneracao)} × ${f.avos}/12${f.primeira ? ' × 50%' : ''} = ${fmtBRL(f.bruto)}`,
+      ...(f.primeira ? [] : [`Adiantamento já pago: ${fmtBRL(f.abatimento)}`])
+    ]],
+    ['INSS', f.primeira
+      ? ['Apurado na quitação do 13º.']
+      : detalharINSS(d.inssBase, d.calculo.inssAuto)],
+    ['FGTS', [
+      `Base do FGTS: ${fmtBRL(f.bruto)} − ${fmtBRL(f.abatimento)} = ${fmtBRL(d.fgtsBase)}`,
+      `${fmtBRL(d.fgtsBase)} × ${f.taxaFGTS}% = ${fmtBRL(d.fgtsVal)} (sem desconto no líquido)`
+    ]],
+    ['IRRF', f.primeira ? ['Apurado na quitação do 13º.'] : detalharIRRF({
+      baseBruta: f.bruto, baseReducao: f.bruto, inssVal: d.inssVal,
+      deducao: d.calculo.deducaoIRRF, calculo: d.calculo.irrf
+    })],
+    ['Fechamento', detalharFechamento(d.totVenc, d.totDesc, d.liq)]
+  ];
+}
+
 function renderMemoriaCalculo(d) {
   const box = document.getElementById('memoria-calculo-log');
-  const secoes = getTipoFolhaKey(d.folha) === 'ferias' ? detalharFerias(d.ferias) : detalharFolha(d);
+  const secoes = d.decimo ? detalharDecimo(d)
+    : (getTipoFolhaKey(d.folha) === 'ferias' ? detalharFerias(d.ferias) : detalharFolha(d));
   box.innerHTML = secoes.map(([titulo, linhas]) => `
     <section class="memoria-etapa">
       <h3>${escHtml(titulo)}</h3>
