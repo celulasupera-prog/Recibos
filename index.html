@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/pt.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261207-02">
+<link rel="stylesheet" href="styles.css?v=20261207-03">
 
 </head>
 <body>
@@ -287,6 +287,28 @@
             <option>Horista</option>
             <option>Diarista</option>
           </select>
+        </div>
+      </div>
+      <div class="fg fg3 dados-recibo-mensal" id="dados-recibo-mensal">
+        <div class="field">
+          <label for="f-rec-codigo">Código do funcionário</label>
+          <input type="text" id="f-rec-codigo" maxlength="12" oninput="calc()">
+        </div>
+        <div class="field">
+          <label for="f-rec-cbo">CBO</label>
+          <input type="text" id="f-rec-cbo" maxlength="12" oninput="calc()">
+        </div>
+        <div class="field">
+          <label for="f-rec-departamento">Departamento</label>
+          <input type="text" id="f-rec-departamento" maxlength="20" oninput="calc()">
+        </div>
+        <div class="field">
+          <label for="f-rec-filial">Filial</label>
+          <input type="text" id="f-rec-filial" maxlength="12" oninput="calc()">
+        </div>
+        <div class="field" style="grid-column:span 2">
+          <label for="f-rec-centro-custo">Centro de custo</label>
+          <input type="text" id="f-rec-centro-custo" maxlength="60" oninput="calc()">
         </div>
       </div>
     </div>
@@ -1112,7 +1134,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=20261207-01"></script>
+<script src="app.js?v=20261207-03"></script>
 
 </body>
 </html>

@@ -2328,3 +2328,14 @@ body{font-family:'Lato',sans-serif;background:var(--bg);color:var(--ink);min-hei
 #recibo-doc {
   transition: opacity .16s ease, transform .16s ease;
 }
+
+
+.dados-recibo-mensal{grid-column:1/-1;}
+.dados-recibo-mensal[hidden]{display:none;}
+.recibo-doc.preview-pdf-mensal{padding:0;border:0;background:#fff;}
+.preview-pdf-mensal iframe{display:block;width:100%;aspect-ratio:210/297;border:0;}
+.preview-pdf-status{display:block;padding:1rem;font-size:.85rem;text-align:center;}
+
+@media (max-width:520px){
+  .dados-recibo-mensal{grid-template-columns:repeat(2,minmax(0,1fr));}
+}

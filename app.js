@@ -12,6 +12,10 @@ const DEFAULT_CONFIG_VERBAS = [
   { id:'almoco',  cod:'448', desc:'ALMOÇO MOTORISTA',       tipo:'venc', refLabel:'valor', formulaVenc:'ref',                 formulaDesc:'', compoeHE:false, compoeIRRF:true, compoeINSS:true, compoeFGTS:true },
 ];
 const ALIQUOTA_FGTS = 8;
+const CAMPOS_RECIBO_MENSAL = {
+  codigo: 'f-rec-codigo', cbo: 'f-rec-cbo', departamento: 'f-rec-departamento',
+  filial: 'f-rec-filial', centroCusto: 'f-rec-centro-custo'
+};
 const jsPDF = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : null;
 const LOGIN_REMEMBER_KEY = 'login_remember';
 const LOGIN_REMEMBER_EMAIL_KEY = 'login_remember_email';
@@ -1304,6 +1308,7 @@ function syncFolhaModelVerbas() {
 
 function applyTipoFolha() {
   const tipoKey = getTipoFolhaKey();
+  document.getElementById('dados-recibo-mensal').hidden = getTipoFolhaSelecionado() !== 'Folha Mensal';
 
   document.querySelectorAll('.ferias-extra-fields').forEach(el => {
   el.style.display = tipoKey === 'ferias' ? '' : 'none';
@@ -2026,6 +2031,9 @@ function getData() {
     cargo: toTitleCaseWords(document.getElementById('f-cargo').value),
     tipo: document.getElementById('f-tipo').value,
     folha: document.getElementById('f-folha').value,
+    identificacaoMensal: Object.fromEntries(Object.entries(CAMPOS_RECIBO_MENSAL).map(
+      ([nome, id]) => [nome, document.getElementById(id).value.trim()]
+    )),
     ferias: feriasData,
     periodoParcial: !!document.getElementById('f-periodo-parcial')?.checked,
     periodoInicio: document.getElementById('f-periodo-inicio')?.value || '',
@@ -2670,6 +2678,7 @@ function mudarPreviewFerias(direction) {
 
 setTimeout(() => {
   const atual = feriasPreviewDocs[feriasPreviewIndex];
+  if (!atual) return;
 
   reciboDoc.innerHTML = atual?.html || '';
 
@@ -2691,6 +2700,13 @@ function renderPreview() {
   atualizarTotaisCalculo(d);
   renderMemoriaCalculo(d);
   const reciboDoc = document.getElementById('recibo-doc');
+  const mensal = d.folha === 'Folha Mensal' && !!jsPDF;
+  clearTimeout(previaMensalTimer);
+  if (!mensal) {
+    liberarPDFReciboMensal();
+    delete reciboDoc.dataset.pdfUrl;
+    reciboDoc.classList.remove('preview-pdf-mensal');
+  }
 
   if (getTipoFolhaKey(d.folha) === 'ferias') {
     feriasPreviewDocs = getFeriasPreviewDocs(d);
@@ -2717,9 +2733,9 @@ function renderPreview() {
   feriasPreviewIndex = 0;
   atualizarPreviewFeriasPager();
   
-  reciboDoc.classList.remove('recibo-ferias-doc');
-  reciboDoc.innerHTML =
-    buildViaHTML(d, 'EMPRESA') + buildViaHTML(d, 'FUNCIONÁRIO');
+  reciboDoc.classList.remove('recibo-ferias-doc', 'preview-extra-ferias-doc', 'ferias-preview-changing');
+  if (mensal) renderPreviewMensal(reciboDoc, d);
+  else reciboDoc.innerHTML = buildViaHTML(d) + buildViaHTML(d);
 }
 
 function syncDOMtoVerbas() {
@@ -2738,12 +2754,8 @@ function syncDOMtoVerbas() {
   });
 }
 
-function buildViaHTML(d, viaLabel) {
-  const isProLabore = getTipoFolhaKey(d.folha) === 'prolabore';
-  const TOTAL_ROWS = 17; // linhas fixas para caber em meia A4
-
-  // montar linhas de verbas
-  let rowsData = [];
+function obterRubricasRecibo(d, mensal = false) {
+  const rowsData = [];
   const verbasRecibo = d.verbas.filter(v => v.exibirNoRecibo !== false);
 
   const dn = verbasRecibo.find(v=>v.autoType==='diasnormais');
@@ -2802,11 +2814,10 @@ function buildViaHTML(d, viaLabel) {
 
 // 🔥 ENCARGOS COMO LINHAS DE DESCONTO/INFORMATIVO NO RECIBO
 if (d.encs.inss && d.inssVal > 0) {
-  const inssAliq = d.inssBase > 0 ? roundFiscal((d.inssVal / d.inssBase) * 100) : 0;
   rowsData.push({
-    cod:'9981',
-    desc:'DESCONTO INSS',
-    ref: d.inssAliq > 0 ? `${fmtN2(d.inssAliq)}%` : '',
+    cod: mensal ? '998' : '9981',
+    desc: mensal ? 'I.N.S.S.' : 'DESCONTO INSS',
+    ref: d.inssAliq > 0 ? fmtN2(d.inssAliq) + (mensal ? '' : '%') : '',
     venc:'',
     descv:fmtN2(d.inssVal)
   });
@@ -2822,7 +2833,7 @@ if (d.encs.irrf && d.irrfVal > 0) {
   });
 }
 
-if (d.encs.fgts && d.fgtsVal > 0) {
+if (!mensal && d.encs.fgts && d.fgtsVal > 0) {
   rowsData.push({
     cod:'9983',
     desc:'FGTS (INFORMATIVO)',
@@ -2832,6 +2843,14 @@ if (d.encs.fgts && d.fgtsVal > 0) {
   });
 }
   
+  return { rowsData, mostrarSalarioBase };
+}
+
+function buildViaHTML(d) {
+  const isProLabore = getTipoFolhaKey(d.folha) === 'prolabore';
+  const TOTAL_ROWS = 17;
+  const { rowsData, mostrarSalarioBase } = obterRubricasRecibo(d);
+
   // preencher com linhas vazias até TOTAL_ROWS
   let rows = '';
   rowsData.forEach((r,i) => {
@@ -2950,6 +2969,184 @@ if (d.encs.fgts && d.fgtsVal > 0) {
     </div><!-- /via-inner -->
   <div class="via-sep"></div>
 </div>`;
+}
+
+function criarPDFReciboMensal(d, rubricas) {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true, putOnlyUsedFonts: true });
+  doc.setProperties({ title: 'Recibo de Pagamento' });
+  doc.setLineWidth(0.23);
+
+  // Coordenadas em milímetros, medidas no recibo mensal de referência.
+  const colunas = [0.47, 11.92, 94.38, 123.23, 152.08, 180.29];
+  const centros = colunas.slice(1).map((x, i) => (x + colunas[i]) / 2);
+  const linhasPorPagina = 18;
+  const paginas = Math.max(1, Math.ceil(rubricas.length / linhasPorPagina));
+  const cab = d.identificacaoMensal || {};
+
+  for (let pagina = 0; pagina < paginas; pagina++) {
+    if (pagina > 0) doc.addPage();
+    const inicio = pagina * linhasPorPagina;
+    const linhas = rubricas.slice(inicio, inicio + linhasPorPagina);
+    const ultima = pagina === paginas - 1;
+
+    for (const topo of [0.25, 145.4]) {
+      const texto = (valor, x, y, { fonte = 'courier', tamanho = 9, alinhar = 'left', largura, angulo = 0 } = {}) => {
+        const conteudo = String(valor ?? '').replace(/\s+/g, ' ').trim();
+        if (!conteudo) return;
+        doc.setFont(fonte, 'normal');
+        doc.setFontSize(tamanho);
+        const medida = doc.getTextWidth(conteudo);
+        if (largura && medida > largura) doc.setFontSize(tamanho * largura / medida);
+        doc.text(conteudo, x, topo + y, { align: alinhar, angle: angulo });
+      };
+      const rotulo = (valor, x, y, tamanho, alinhar = 'center', angulo = 0) =>
+        texto(valor, x, y, { fonte: 'helvetica', tamanho, alinhar, angulo });
+      const linha = (x1, y1, x2, y2) => doc.line(x1, topo + y1, x2, topo + y2);
+      const retangulo = (x, y, largura, altura) => doc.rect(x, topo + y, largura, altura);
+
+      retangulo(0.47, 0, 179.82, 25.53);
+      linha(0.47, 13.39, 180.29, 13.39);
+      texto(d.emp, 2.37, 3.45, { largura: 176 });
+      texto(d.cnpj ? `CNPJ:   ${d.cnpj}` : '', 2.37, 7.25, { largura: 82 });
+      texto(cab.centroCusto ? `CC: ${cab.centroCusto}` : '', 88.18, 7.25, { largura: 62 });
+      texto(d.tipo, 110.3, 11.06, { alinhar: 'center', largura: 35 });
+      texto(d.folha, 178.92, 7.25, { alinhar: 'right', largura: 26 });
+      texto(d.comp, 178.92, 11.06, { alinhar: 'right', largura: 50 });
+
+      rotulo('Código', 9, 14.97, 4.5);
+      rotulo('Nome do Funcionário', 18.12, 14.97, 4.5, 'left');
+      rotulo('CBO', 134.8, 14.97, 4.5);
+      rotulo('Departamento', 157.1, 14.97, 4.5);
+      rotulo('Filial', 174.55, 14.97, 4.5);
+      texto(cab.codigo, 11.7, 18.70, { alinhar: 'right', largura: 10 });
+      texto(d.func?.toLocaleUpperCase('pt-BR'), 18.12, 18.70, { largura: 108 });
+      texto(cab.cbo, 134.8, 18.70, { alinhar: 'center', largura: 18 });
+      texto(cab.departamento, 157.1, 18.70, { alinhar: 'center', largura: 18 });
+      texto(cab.filial, 174.55, 18.58, { alinhar: 'center', largura: 9 });
+      texto(d.cargo?.toLocaleUpperCase('pt-BR'), 18.12, 22.76, { largura: 108 });
+      texto('Admissão:', 130.13, 22.51);
+      texto(d.admissao, 178.92, 22.51, { alinhar: 'right', largura: 24 });
+
+      retangulo(0.47, 26.47, 179.82, 70.98);
+      linha(0.47, 30.03, 180.29, 30.03);
+      colunas.slice(1, -1).forEach(x => linha(x, 26.47, x, 97.45));
+      ['Código', 'Descrição', 'Referência', 'Vencimentos', 'Descontos'].forEach((nome, i) =>
+        rotulo(nome, centros[i], 29.10, 7.2)
+      );
+      linhas.forEach((r, i) => {
+        const y = 33.24 + i * 3.81;
+        texto(r.cod, colunas[1] - 0.95, y, { alinhar: 'right', largura: 9.5 });
+        texto(r.desc, colunas[1] + 1.44, y, { largura: 80 });
+        [r.ref, r.venc, r.descv].forEach((valor, j) => {
+          texto(valor, colunas[j + 3] - 1.05, y, { alinhar: 'right', largura: 26 });
+        });
+      });
+
+      retangulo(0.47, 97.45, 179.82, 18.64);
+      linha(123.23, 97.45, 123.23, 116.09);
+      linha(152.08, 97.45, 152.08, 116.09);
+      linha(123.23, 108.71, 180.29, 108.71);
+      retangulo(0.47, 116.09, 179.82, 8.82);
+
+      if (ultima) {
+        rotulo('Total de Vencimentos', centros[3], 99.58, 4.5);
+        rotulo('Total de Descontos', centros[4], 99.58, 4.5);
+        texto(fmtN2(d.totVenc), 150.69, 105.47, { alinhar: 'right', largura: 26 });
+        texto(fmtN2(d.totDesc), 179.01, 105.47, { alinhar: 'right', largura: 26 });
+        rotulo('Valor Líquido', 125.01, 112.68, 4.5, 'left');
+        doc.lines([[2.1, 0], [0, -0.9], [1.75, 1.5], [-1.75, 1.5], [0, -0.9], [-2.1, 0], [0, -1.2]], 140.15, topo + 111.35);
+        texto(fmtN2(d.liq), 179.01, 113.11, { alinhar: 'right', largura: 26 });
+
+        const rodape = [
+          ['Salário Base', fmtN2(d.sal)],
+          ['Sal. Contr. INSS', d.encs.inss ? fmtN2(d.inssBase) : ''],
+          ['Base Cálc. FGTS', d.encs.fgts ? fmtN2(d.fgtsBase) : ''],
+          ['F.G.T.S do Mês', d.encs.fgts ? fmtN2(d.fgtsVal) : ''],
+          ['Base Cálc. IRRF', d.encs.irrf ? fmtN2(d.irrfBase) : ''],
+          ['Faixa IRRF', d.encs.irrf ? fmtN2(d.irrfFaixa) : '']
+        ];
+        rodape.forEach(([nome, valor], i) => {
+          const x = [16.7, 48.4, 80.1, 111.8, 143.5, 169.3][i];
+          rotulo(nome, x, 118.19, 4.5);
+          texto(valor, x, 121.91, { alinhar: 'center', largura: 21 });
+        });
+      }
+
+      retangulo(181.9, 0, 15.95, 124.67);
+      rotulo('Declaro ter recebido a importância líquida discriminada neste recibo.', 186.73, 88.64, 5.4, 'left', 90);
+      linha(194.26, 22.0, 194.26, 71.6);
+      rotulo('Assinatura do Funcionário', 196.26, 60.19, 5.4, 'left', 90);
+      rotulo('____/____/_______', 191.24, 114.57, 7.2, 'left', 90);
+      rotulo('Data', 196.51, 106.65, 5.4, 'left', 90);
+    }
+
+    if (paginas > 1) {
+      doc.setFont('helvetica', 'normal').setFontSize(7);
+      doc.text(`Página ${pagina + 1} de ${paginas}`, 180.29, 279, { align: 'right' });
+    }
+  }
+
+  return doc;
+}
+
+let previaMensalTimer;
+let pdfMensalAtual = null;
+
+function obterPDFReciboMensal(d) {
+  const { rowsData } = obterRubricasRecibo(d, true);
+  const chave = JSON.stringify([
+    rowsData, d.identificacaoMensal, d.emp, d.cnpj, d.func, d.cargo, d.tipo, d.folha, d.comp, d.admissao,
+    d.totVenc, d.totDesc, d.liq, d.sal, d.encs, d.inssBase, d.fgtsBase, d.fgtsVal, d.irrfBase, d.irrfFaixa
+  ]);
+  if (pdfMensalAtual?.chave !== chave) {
+    const doc = criarPDFReciboMensal(d, rowsData);
+    const url = URL.createObjectURL(doc.output('blob'));
+    liberarPDFReciboMensal();
+    pdfMensalAtual = { chave, url };
+  }
+  return pdfMensalAtual;
+}
+
+function liberarPDFReciboMensal() {
+  if (pdfMensalAtual) URL.revokeObjectURL(pdfMensalAtual.url);
+  pdfMensalAtual = null;
+}
+
+function renderPreviewMensal(container, d) {
+  if (!container.classList.contains('preview-pdf-mensal')) {
+    container.classList.add('preview-pdf-mensal');
+    container.innerHTML = '<p class="preview-pdf-status">Preparando prévia do recibo…</p>';
+  }
+
+  previaMensalTimer = setTimeout(() => {
+    try {
+      const { url } = obterPDFReciboMensal(d);
+      if (container.dataset.pdfUrl === url) return;
+
+      if (navigator.pdfViewerEnabled === false) {
+        const link = document.createElement('a');
+        link.className = 'preview-pdf-status';
+        link.textContent = 'Abrir prévia do recibo em PDF';
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        container.replaceChildren(link);
+      } else {
+        let frame = container.querySelector('iframe');
+        if (!frame) {
+          frame = document.createElement('iframe');
+          frame.title = 'Pré-visualização do recibo mensal em PDF';
+          container.replaceChildren(frame);
+        }
+        frame.src = `${url}#toolbar=0&navpanes=0&view=FitH`;
+      }
+
+      container.dataset.pdfUrl = url;
+    } catch (erro) {
+      console.error('Erro ao preparar a prévia do recibo mensal:', erro);
+      container.textContent = 'Não foi possível carregar a prévia do recibo mensal.';
+    }
+  }, 180);
 }
 
 function buildFeriasHTML(d) {
@@ -3368,6 +3565,24 @@ async function gerarPDF() {
 
   syncDOMtoVerbas();
   const d = getData();
+  const fname = `recibo-${(d.func || 'funcionario').replace(/ /g, '-').toLowerCase()}-${(d.comp || '').replace(/ /g, '-')}.pdf`;
+  if (d.folha === 'Folha Mensal' && jsPDF) {
+    try {
+      const { url } = obterPDFReciboMensal(d);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fname;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      toast('PDF gerado!');
+    } catch (erro) {
+      console.error('Erro ao gerar o PDF mensal:', erro);
+      toast('Erro ao gerar o PDF!', 'err');
+    }
+    return;
+  }
+
   const isFerias = getTipoFolhaKey(d.folha) === 'ferias';
 
   const incluirAvisoFerias = isFerias && !!document.getElementById('f-ferias-pdf-aviso')?.checked;
@@ -3383,7 +3598,7 @@ async function gerarPDF() {
   if (isFerias) {
     printWrap.innerHTML = buildFeriasHTML(d);
   } else {
-    printWrap.innerHTML = buildViaHTML(d, 'EMPRESA') + buildViaHTML(d, 'FUNCIONÁRIO');
+    printWrap.innerHTML = buildViaHTML(d) + buildViaHTML(d);
   }
 
  const renderWidth = isFerias ? 794 : 700;
@@ -3470,7 +3685,6 @@ try{
       await adicionarPaginaHTMLNoPDF(doc, buildSolicitacaoAbonoFeriasHTML(d), 2.6);
     }
   
-    const fname = `recibo-${(d.func || 'funcionario').replace(/ /g, '-').toLowerCase()}-${(d.comp || '').replace(/ /g, '-')}.pdf`;
     doc.save(fname);
 
     toast('PDF gerado!');
@@ -4036,6 +4250,9 @@ function loadRec(id) {
   const setV = (el,v) => { const e=document.getElementById(el); if(e) e.value=v??''; };
   setV('f-emp',h.emp); setV('f-cnpj',h.cnpj);
   setV('f-func',h.func); setV('f-cargo',h.cargo);
+  for (const [nome, campo] of Object.entries(CAMPOS_RECIBO_MENSAL)) {
+    setV(campo, h.identificacaoMensal?.[nome]);
+  }
   setV('f-cidade', h.cidade);
   setV('f-admissao', '');
   setV('f-inss-manual', h.calculo?.inssManual);
@@ -4151,6 +4368,7 @@ async function delRec(id){
 
 function novoRecibo() {
   editId=null;
+  Object.values(CAMPOS_RECIBO_MENSAL).forEach(id => { document.getElementById(id).value = ''; });
   ['f-emp','f-cnpj','f-func','f-cargo','f-sal','f-dias','f-admissao','f-inss-aliq','f-inss-manual','f-inss-val','f-fgts-base','f-fgts-val','f-irrf-base','f-irrf-faixa','f-irrf-val','f-irrf-dependentes','f-irrf-deducao','f-periodo-inicio','f-periodo-fim'].forEach(id=>{
     const e=document.getElementById(id); if(e) e.value='';
   });
