@@ -5,6 +5,7 @@
   const page = byId('pg-adiantamentos');
   const nav = byId('btn-adiantamentos');
   const month = byId('lote-competencia');
+  const view = byId('lote-filtro');
   const companiesEl = byId('lote-empresas');
   const editor = byId('lote-editor');
   const form = byId('lote-form');
@@ -76,6 +77,7 @@
     state = null;
     storageKey = null;
     managing = false;
+    view.value = 'pending';
   }
 
   function open() {
@@ -168,15 +170,40 @@
     const issued = source.issued[month.value]?.[company.id];
     const overrides = source.periods[month.value]?.[company.id] || {};
     const issuedIds = new Set(issued?.employees.map(row => row.id));
-    const pending = company.employees
+    const marked = company.employees
       .filter(row => !row.archived && !issuedIds.has(row.id))
       .map(row => {
         const override = overrides[row.id] || {};
         const amount = override.amount ?? row.amount;
         return { ...row, amount, include: row.enabled && (override.include ?? amount > 0) };
       })
-      .filter(row => row.include && row.amount > 0);
-    return { issued, issuedIds, pending, overrides };
+      .filter(row => row.include);
+    const pending = marked.filter(row => row.amount > 0);
+    return { issued, issuedIds, marked, pending, overrides };
+  }
+
+  function updateCompanyView(card, data) {
+    const rows = [...card.querySelectorAll('[data-employee]')];
+    const markedIds = new Set(data.marked.map(row => row.id));
+    const focusedRow = document.activeElement?.closest('[data-employee]');
+    for (const row of rows) {
+      const id = row.dataset.employee;
+      row.hidden = !managing && (view.value === 'pending' ? !markedIds.has(id) :
+        view.value === 'issued' && !data.issuedIds.has(id));
+    }
+    const count = rows.filter(row => !row.hidden).length;
+    const summary = card.querySelector('summary');
+    const label = !managing && view.value === 'pending' ? 'para emitir' :
+      !managing && view.value === 'issued' ? 'já emitidos' : 'no cadastro';
+    summary.textContent = `${count} ${count === 1 ? 'funcionário' : 'funcionários'} ${label}`;
+    const empty = card.querySelector('[data-empty]');
+    empty.hidden = count > 0;
+    empty.firstElementChild.textContent = !managing && view.value === 'pending'
+      ? 'Nenhum funcionário selecionado para emissão nesta competência.'
+      : !managing && view.value === 'issued'
+        ? 'Nenhum recibo emitido nesta competência.'
+        : 'Nenhum funcionário cadastrado.';
+    if (focusedRow?.hidden && card.contains(focusedRow)) summary.focus({ preventScroll: true });
   }
 
   function renderTotals() {
@@ -190,13 +217,12 @@
       const companyTotal = rows.reduce((sum, row) => sum + row.amount, 0);
       const card = companiesEl.querySelector(`[data-company="${company.id}"]`);
       card.querySelector('[data-company-total]').textContent = `${rows.length} recibo(s) · ${brl(companyTotal)}`;
+      updateCompanyView(card, data);
       if (!selected.has(company.id)) continue;
       count += rows.length;
       total += companyTotal;
       pending += data.pending.length;
-      invalid ||= company.employees.some(row => !row.archived && !data.issuedIds.has(row.id) &&
-        row.enabled && data.overrides[row.id]?.include === true &&
-        (data.overrides[row.id]?.amount ?? row.amount) === 0);
+      invalid ||= data.marked.length !== data.pending.length;
     }
     byId('lote-totais').textContent = `${count} recibo(s) · ${brl(total)}${pending < count ? ` · ${pending} a emitir` : ''}`;
     byId('lote-gerar').disabled = !validMonth(month.value) || pending === 0 || invalid;
@@ -236,6 +262,7 @@
     const hasCompanies = state.companies.length > 0;
     byId('lote-vazio').hidden = hasCompanies;
     byId('lote-painel').hidden = !hasCompanies;
+    byId('lote-filtro-campo').hidden = managing;
     byId('lote-gerenciar').hidden = !hasCompanies;
     byId('lote-gerenciar').setAttribute('aria-pressed', String(managing));
     byId('lote-importar').hidden = hasCompanies || Boolean(reportError);
@@ -253,12 +280,12 @@
             : `<label><input type="checkbox" data-field="company" aria-label="Selecionar ${title}" ${selected.has(company.id) ? 'checked' : ''}> Incluir empresa</label>`}
         </div>
         <details ${expanded.has(company.id) || managing ? 'open' : ''}>
-          <summary>${rows.length} funcionário(s)</summary>
+          <summary></summary>
           <div class="lote-scroll"><table class="lote-table" aria-label="Funcionários de ${title}">
             <thead><tr><th>Código</th><th>Funcionário</th><th>Valor padrão</th>
               <th>${managing ? 'Cadastro' : 'Valor na competência'}</th><th>${managing ? 'Ações' : 'Emitir'}</th></tr></thead>
-            <tbody>${rows.map(employee => renderEmployee(employee, data)).join('') ||
-              '<tr><td colspan="5">Nenhum funcionário cadastrado.</td></tr>'}</tbody>
+            <tbody>${rows.map(employee => renderEmployee(employee, data)).join('')}
+              <tr data-empty hidden><td colspan="5" class="lote-muted"></td></tr></tbody>
           </table></div>
         </details>
       </article>`;
@@ -628,6 +655,7 @@
   byId('lote-editor-cancelar').addEventListener('click', () => editor.close());
   byId('lote-gerar').addEventListener('click', issue);
   month.addEventListener('change', () => { status(''); render(); });
+  view.addEventListener('change', renderTotals);
   resultsEl.addEventListener('click', download);
   historyEl.addEventListener('click', download);
   window.adiantamentosEmLote = {
