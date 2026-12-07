@@ -87,3 +87,14 @@
   .app-header:has(#btn-adiantamentos:not([hidden])) .hbtns { grid-column: 1 / -1; justify-content: flex-start; }
   #btn-adiantamentos { white-space: nowrap; }
 }
+
+.lote-sort {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lote-sort:hover, .lote-table th[aria-sort] .lote-sort { color: var(--accent); }

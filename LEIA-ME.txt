@@ -1,35 +1,39 @@
-Emissor Jaguar | Adiantamentos em lote
+Adiantamentos em lote no Supabase | Emissor Jaguar
 
-A pasta Emissor contém a versão atualizada do sistema. O pacote usa como base
-a versão com o login animado mais recente disponível. Os arquivos de estilo e
-as imagens já existentes acompanham a atualização.
+1. No Supabase, abra o projeto do Emissor e entre em SQL Editor > New query.
+   Execute o conteúdo de 01-adiantamentos-supabase.sql. Ele cria as tabelas
+   exclusivas dos lotes e as regras de acesso. A base do Emissor e seus outros
+   recibos continuam na estrutura atual.
 
-Para atualizar uma instalação baseada nessa versão, copie index.html e app.js
-da pasta Emissor para a pasta atual do sistema. Adicione também adiantamentos.js
-e adiantamentos.css à mesma pasta. Para um teste isolado, use a pasta Emissor
-completa em um servidor web.
+2. Abra 02-liberar-contas.sql. Substitua o e-mail de exemplo pelos e-mails
+   das contas do Emissor que devem compartilhar os adiantamentos da equipe.
+   Use e-mails em letras minúsculas. Execute o script no mesmo projeto e
+   confira se o resultado mostra as contas corretas.
 
-Após entrar no sistema, abra Adiantamentos em lote e clique em Importar cadastro.
-Selecione Cadastro-adiantamentos-Jaguar.json. Esse arquivo contém os dados
-internos das quatro empresas. Guarde-o fora da pasta publicada do site.
+3. Publique os três arquivos da pasta Emissor no local onde o Emissor atual
+   já roda. Mantenha o endereço do site e os demais arquivos da instalação.
 
-A importação é feita uma vez por conta e navegador. O cadastro, os ajustes por
-competência e o histórico dos lotes ficam gravados nesse navegador. O histórico
-de recibos individuais continua usando a estrutura que o sistema já tinha.
+4. Faça a configuração inicial uma única vez:
+   - Se já houver cadastro ou emissões no navegador, abra a versão atualizada
+     no mesmo computador, navegador, endereço e conta em que esses dados
+     foram salvos. Na aba Adiantamentos em lote, clique em Migrar dados deste
+     navegador. Escolha o navegador com o cadastro e histórico que devem
+     servir como base compartilhada.
+   - Para começar pelo cadastro das quatro empresas, use Importar cadastro e
+     escolha o arquivo Cadastro-adiantamentos-Jaguar.json entregue antes.
+   - A migração do navegador e a importação inicial só aparecem com a base
+     compartilhada vazia. Se houver cadastros locais diferentes em outros
+     computadores, eles continuam nos respectivos navegadores. A atualização
+     não combina automaticamente esses cadastros ou históricos.
 
-Uso mensal
-1. Selecione a competência.
-2. Confira as empresas, os funcionários e os valores. A coluna Valor na
-   competência vale para o mês selecionado. Para mudanças permanentes, use
-   Gerenciar funcionários.
-3. Clique em Gerar recibos. Cada empresa com registros emitidos terá os botões
-   Recibos e Relação de Líquidos, com um PDF separado para cada documento.
-   Baixar todos (ZIP) reúne os PDFs das empresas selecionadas.
+5. Confira com outra conta autorizada ou em outro computador. Abra
+   Adiantamentos em lote ou clique em Atualizar dados para consultar a base
+   compartilhada. Confira também os documentos em Histórico.
 
-O histórico permite baixar os documentos novamente. Para ajustar um
-adiantamento emitido, abra a competência, expanda a empresa e use Corrigir
-valor no funcionário. Depois, baixe os dois PDFs atualizados da empresa.
+A equipe compartilha funcionários, valores padrão, ajustes e inclusões por
+competência e o histórico de emissão. Os PDFs são montados a partir dos dados
+salvos para cada emissão. O filtro e a escolha das empresas na tela são
+controles locais da sessão.
 
-A carga inicial foi conferida com a Relação de Líquidos de novembro/2026.
-Na JOED, o cadastro inicial usa R$ 400,00 para o código 122, conforme o recibo
-e a relação do mês. A outra linha da BASE repetia o mesmo código por R$ 1.000,00.
+Clique em qualquer cabeçalho da tabela de funcionários para ordenar. Clique
+de novo para inverter a ordem. O padrão ao entrar é o código crescente.

@@ -23,7 +23,13 @@
   let selected = new Set();
   let expanded = new Set();
   let reportError = '';
+  const remotePath = 'adiantamentos_lote?id=eq.1&select=dados,versao';
+  const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
   const generatedFiles = new WeakMap();
+  let revision = null;
+  let syncing = false;
+  let legacy = null;
+  let sort = { key: 'code', direction: 1 };
 
   function status(message, error = false) {
     const element = byId('lote-status');
@@ -45,13 +51,11 @@
     nav.hidden = false;
     reportError = '';
     try {
-      const saved = localStorage.getItem(storageKey);
-      state = saved ? JSON.parse(saved) : { companies: [], periods: {}, issued: {} };
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      legacy = validData(saved) && saved.companies.length ? saved : null;
     } catch {
-      state = { companies: [], periods: {}, issued: {} };
-      reportError = 'O cadastro deste navegador não pôde ser lido.';
+      legacy = null;
     }
-    selected = new Set(state.companies.map(company => company.id));
     initMonth();
   }
 
@@ -77,6 +81,11 @@
     state = null;
     storageKey = null;
     managing = false;
+    revision = null;
+    syncing = false;
+    legacy = null;
+    sort = { key: 'code', direction: 1 };
+    setBusy(false);
     view.value = 'pending';
   }
 
@@ -86,18 +95,109 @@
     screens.forEach(id => { byId(id).style.display = 'none'; });
     page.hidden = false;
     nav.setAttribute('aria-current', 'page');
-    status(reportError, Boolean(reportError));
-    render();
     window.scrollTo(0, 0);
     byId('lote-titulo').focus({ preventScroll: true });
+    refresh();
   }
 
-  function update(apply) {
-    if (!storageKey || reportError) throw new Error(reportError || 'Entre novamente para salvar as alterações.');
-    const next = JSON.parse(localStorage.getItem(storageKey) || JSON.stringify(state));
+  function validData(data) {
+    return Array.isArray(data?.companies) &&
+      data.periods && typeof data.periods === 'object' && !Array.isArray(data.periods) &&
+      data.issued && typeof data.issued === 'object' && !Array.isArray(data.issued);
+  }
+
+  function setBusy(value) {
+    syncing = value;
+    page.setAttribute('aria-busy', String(value));
+    byId('lote-painel').inert = value;
+    byId('lote-atualizar').disabled = value;
+    byId('lote-importar').disabled = value;
+    byId('lote-migrar').disabled = value;
+    byId('lote-gerenciar').disabled = value;
+    form.querySelector('[type=submit]').disabled = value;
+  }
+
+  function acceptRemote(row) {
+    if (!row || !validData(row.dados) || !Number.isSafeInteger(row.versao)) {
+      throw new Error('A base compartilhada de adiantamentos está indisponível para esta conta.');
+    }
+    const known = new Set(state?.companies.map(company => company.id));
+    for (const company of row.dados.companies) {
+      if (!known.has(company.id)) selected.add(company.id);
+    }
+    state = row.dados;
+    revision = row.versao;
+    reportError = '';
+  }
+
+  async function refresh({ history = false } = {}) {
+    if (!storageKey || syncing) return;
+    const account = storageKey;
+    setBusy(true);
+    if (!history) status('Carregando dados do Supabase…');
+    try {
+      const rows = await sbFetch(remotePath);
+      if (account !== storageKey) return;
+      acceptRemote(rows?.[0]);
+      if (!page.hidden) status('');
+    } catch (error) {
+      if (account !== storageKey) return;
+      reportError = error.message.startsWith('A base compartilhada') ? error.message :
+        'Não foi possível consultar o Supabase. Confira a instalação e clique em Atualizar dados.';
+      if (!page.hidden) status(reportError, true);
+      else toast(reportError, 'err');
+    } finally {
+      if (account === storageKey) {
+        setBusy(false);
+        if (!page.hidden) render();
+        if (history || byId('pg-hist').style.display === 'block') renderHistory();
+      }
+    }
+  }
+
+  async function update(apply) {
+    if (!storageKey || !state || reportError) {
+      throw new Error(reportError || 'Atualize os dados para salvar no Supabase.');
+    }
+    if (syncing) throw new Error('Aguarde a sincronização em andamento.');
+    const account = storageKey;
+    const next = structuredClone(state);
     apply(next);
-    localStorage.setItem(storageKey, JSON.stringify(next));
-    state = next;
+    setBusy(true);
+    try {
+      const rows = await sbFetch(`${remotePath}&versao=eq.${revision}`, {
+        method: 'PATCH',
+        prefer: 'return=representation',
+        body: JSON.stringify({ dados: next })
+      });
+      if (account !== storageKey) return false;
+      if (!rows?.length) {
+        const latest = await sbFetch(remotePath);
+        if (account !== storageKey) return false;
+        acceptRemote(latest?.[0]);
+        if (!page.hidden) render();
+        throw new Error('Outro computador atualizou o lote. Os dados foram recarregados. Confira e repita a alteração.');
+      }
+      acceptRemote(rows[0]);
+      return true;
+    } finally {
+      if (account === storageKey) {
+        setBusy(false);
+        if (byId('pg-hist').style.display === 'block') renderHistory();
+      }
+    }
+  }
+
+  async function migrateLocal() {
+    if (!legacy || state?.companies.length || syncing) return;
+    if (!window.confirm('Enviar os cadastros, ajustes e emissões deste navegador para a base compartilhada?')) return;
+    try {
+      if (!await update(next => Object.assign(next, legacy))) return;
+      render();
+      status('Cadastros, ajustes e emissões migrados para o Supabase.');
+    } catch (error) {
+      status(error.message, true);
+    }
   }
 
   function cents(value) {
@@ -152,11 +252,10 @@
         });
         return { id, cnpj, name, label, employees };
       });
-      update(next => {
+      if (!await update(next => {
         if (next.companies.length) throw new Error('O cadastro inicial já foi importado. Edite os registros em Gerenciar funcionários.');
         next.companies = companies;
-      });
-      selected = new Set(companies.map(company => company.id));
+      })) return;
       render();
       status(`Cadastro importado para ${companies.length} empresas.`);
     } catch (error) {
@@ -238,13 +337,15 @@
     const override = data.overrides[employee.id] || {};
     const enabled = !employee.archived && employee.enabled;
     const amount = override.amount ?? employee.amount;
+    const checked = enabled && (override.include ?? amount > 0);
+    const action = employee.archived ? 'Restaurar' : employee.enabled ? 'Desabilitar' : 'Habilitar';
+    const registration = employee.archived ? 'Arquivado' : employee.enabled ? 'Habilitado' : 'Desabilitado';
     let controls;
     if (managing) {
-      const label = employee.archived ? 'Restaurar' : employee.enabled ? 'Desabilitar' : 'Habilitar';
-      controls = `<td>${employee.archived ? 'Arquivado' : employee.enabled ? 'Habilitado' : 'Desabilitado'}</td>
+      controls = `<td>${registration}</td>
         <td><div class="lote-actions">
           <button type="button" class="lote-btn" data-action="edit">${employee.archived ? 'Editar arquivado' : 'Editar'}</button>
-          <button type="button" class="lote-btn" data-action="toggle">${label}</button>
+          <button type="button" class="lote-btn" data-action="toggle">${action}</button>
           ${employee.archived ? '' : '<button type="button" class="lote-btn" data-action="delete">Excluir</button>'}
         </div></td>`;
     } else if (issued) {
@@ -252,24 +353,60 @@
         Emitido <button type="button" class="lote-btn" data-action="correct">Corrigir valor</button>
       </div></td>`;
     } else {
-      const checked = enabled && (override.include ?? amount > 0);
       controls = `<td><input type="text" inputmode="decimal" aria-label="Valor na competência de ${escHtml(employee.name)}"
           data-field="amount" value="${number(amount)}" ${enabled && validMonth(month.value) ? '' : 'disabled'}></td>
         <td><input type="checkbox" aria-label="Emitir para ${escHtml(employee.name)}" data-field="include"
           ${checked ? 'checked' : ''} ${enabled && validMonth(month.value) ? '' : 'disabled'}></td>`;
     }
-    return `<tr data-employee="${escHtml(employee.id)}"><td>${escHtml(employee.code)}</td>
+    return `<tr data-employee="${escHtml(employee.id)}" data-code="${escHtml(employee.code)}"
+      data-name="${escHtml(employee.name)}" data-default-amount="${employee.amount}"
+      data-value="${managing ? registration : issued?.amount ?? amount}"
+      data-action-order="${managing ? action : issued ? 2 : Number(checked)}"><td>${escHtml(employee.code)}</td>
       <td>${escHtml(employee.name)}</td><td>${brl(employee.amount)}</td>${controls}</tr>`;
   }
 
+  function sortHeaders() {
+    return [
+      ['code', 'Código'],
+      ['name', 'Funcionário'],
+      ['defaultAmount', 'Valor padrão'],
+      ['value', managing ? 'Cadastro' : 'Valor na competência'],
+      ['actionOrder', managing ? 'Ações' : 'Emitir']
+    ].map(([key, label]) => `<th scope="col">
+      <button type="button" class="lote-sort" data-sort="${key}">${label}<span aria-hidden="true"></span></button>
+    </th>`).join('');
+  }
+
+  function sortVisibleRows() {
+    companiesEl.querySelectorAll('table').forEach(table => {
+      const body = table.tBodies[0];
+      const empty = body.querySelector('[data-empty]');
+      const rows = [...body.querySelectorAll('[data-employee]')];
+      table.querySelectorAll('[data-sort]').forEach(button => {
+        const active = button.dataset.sort === sort.key;
+        const th = button.closest('th');
+        if (active) th.setAttribute('aria-sort', sort.direction === 1 ? 'ascending' : 'descending');
+        else th.removeAttribute('aria-sort');
+        button.lastElementChild.textContent = active ? (sort.direction === 1 ? ' ↑' : ' ↓') : ' ↕';
+      });
+      rows.sort((left, right) => sort.direction * collator.compare(left.dataset[sort.key], right.dataset[sort.key]) ||
+        collator.compare(left.dataset.code, right.dataset.code));
+      rows.forEach((row, index) => {
+        if (body.rows[index] !== row) body.insertBefore(row, body.rows[index] || empty);
+      });
+    });
+  }
+
   function render() {
-    const hasCompanies = state.companies.length > 0;
-    byId('lote-vazio').hidden = hasCompanies;
+    const connected = Boolean(state) && !reportError;
+    const hasCompanies = connected && state.companies.length > 0;
+    byId('lote-vazio').hidden = !connected || hasCompanies;
+    byId('lote-migrar').hidden = !connected || hasCompanies || !legacy;
     byId('lote-painel').hidden = !hasCompanies;
     byId('lote-filtro-campo').hidden = managing;
     byId('lote-gerenciar').hidden = !hasCompanies;
     byId('lote-gerenciar').setAttribute('aria-pressed', String(managing));
-    byId('lote-importar').hidden = hasCompanies || Boolean(reportError);
+    byId('lote-importar').hidden = !connected || hasCompanies;
     if (!hasCompanies) return;
     companiesEl.innerHTML = state.companies.map(company => {
       const data = companyData(company);
@@ -286,14 +423,14 @@
         <details ${expanded.has(company.id) || managing ? 'open' : ''}>
           <summary></summary>
           <div class="lote-scroll"><table class="lote-table" aria-label="Funcionários de ${title}">
-            <thead><tr><th>Código</th><th>Funcionário</th><th>Valor padrão</th>
-              <th>${managing ? 'Cadastro' : 'Valor na competência'}</th><th>${managing ? 'Ações' : 'Emitir'}</th></tr></thead>
+            <thead><tr>${sortHeaders()}</tr></thead>
             <tbody>${rows.map(employee => renderEmployee(employee, data)).join('')}
               <tr data-empty hidden><td colspan="5" class="lote-muted"></td></tr></tbody>
           </table></div>
         </details>
       </article>`;
     }).join('');
+    sortVisibleRows();
     renderTotals();
     renderResults();
   }
@@ -312,7 +449,7 @@
     editor.showModal();
   }
 
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(form));
     const id = editing.employee || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
@@ -320,7 +457,7 @@
       const employee = employeeFrom({
         ...fields, salary: cents(fields.salary), amount: cents(fields.amount), enabled: fields.enabled === 'on'
       }, id);
-      update(next => {
+      if (!await update(next => {
         const company = next.companies.find(item => item.id === editing.company);
         if (company.employees.some(row => row.code === employee.code && row.id !== id)) {
           throw new Error('Já existe um funcionário com esse código nesta empresa.');
@@ -328,7 +465,7 @@
         const existing = company.employees.find(row => row.id === id);
         if (existing) Object.assign(existing, employee);
         else company.employees.push(employee);
-      });
+      })) return;
       editor.close();
       render();
       status('Cadastro do funcionário salvo.');
@@ -346,7 +483,7 @@
     else expanded.delete(id);
   }, true);
 
-  companiesEl.addEventListener('change', event => {
+  companiesEl.addEventListener('change', async event => {
     const input = event.target;
     if (!input.dataset.field) return;
     const companyId = input.closest('[data-company]').dataset.company;
@@ -363,16 +500,22 @@
       if (!validMonth(month.value)) throw new Error('Selecione uma competência válida.');
       const value = input.dataset.field === 'amount' ? cents(input.value) : input.checked;
       if (value === null) throw new Error('Informe um valor válido, como 300,00.');
-      update(next => {
+      if (!await update(next => {
         const byCompany = (next.periods[month.value] ||= {});
         const overrides = (byCompany[companyId] ||= {});
         const override = (overrides[employeeId] ||= {});
         override[input.dataset.field] = value;
-        if (input.dataset.field === 'amount') {
-          input.value = number(value);
-          if (override.include === undefined) input.closest('tr').querySelector('[data-field=include]').checked = value > 0;
-        }
-      });
+      })) return;
+      if (input.dataset.field === 'amount') {
+        input.value = number(value);
+        const override = state.periods[month.value][companyId][employeeId];
+        if (override.include === undefined) input.closest('tr').querySelector('[data-field=include]').checked = value > 0;
+      }
+      const row = input.closest('tr');
+      row.dataset.value = state.periods[month.value][companyId][employeeId].amount ??
+        state.companies.find(company => company.id === companyId).employees.find(employee => employee.id === employeeId).amount;
+      row.dataset.actionOrder = Number(row.querySelector('[data-field=include]').checked);
+      sortVisibleRows();
       const invalid = renderTotals();
       status(invalid ? 'Informe um valor maior que zero para os funcionários marcados.' : '', invalid);
     } catch (error) {
@@ -381,7 +524,14 @@
     }
   });
 
-  companiesEl.addEventListener('click', event => {
+  companiesEl.addEventListener('click', async event => {
+    const sorter = event.target.closest('[data-sort]');
+    if (sorter) {
+      const key = sorter.dataset.sort;
+      sort = { key, direction: sort.key === key ? -sort.direction : 1 };
+      sortVisibleRows();
+      return;
+    }
     const button = event.target.closest('[data-action]');
     if (!button) return;
     const company = state.companies.find(row => row.id === button.closest('[data-company]').dataset.company);
@@ -395,10 +545,10 @@
         if (response === null) return;
         const amount = cents(response);
         if (amount === null || amount === 0) throw new Error('Informe um valor maior que zero.');
-        update(next => {
+        if (!await update(next => {
           const saved = next.issued[month.value][company.id].employees.find(row => row.id === employee.id);
           saved.amount = amount;
-        });
+        })) return;
         status('Valor corrigido. Baixe os dois PDFs atualizados da empresa.');
       } else {
         const wasIssued = Object.values(state.issued).some(period =>
@@ -406,7 +556,7 @@
         if (action === 'delete' && !window.confirm(wasIssued
           ? `Arquivar ${employee.name}? Os recibos emitidos continuarão no Histórico.`
           : `Excluir ${employee.name} do cadastro?`)) return;
-        update(next => {
+        if (!await update(next => {
           const registered = next.companies.find(row => row.id === company.id);
           const index = registered.employees.findIndex(row => row.id === employee.id);
           const row = registered.employees[index];
@@ -419,7 +569,7 @@
           } else {
             registered.employees.splice(index, 1);
           }
-        });
+        })) return;
         status('Cadastro atualizado.');
       }
       render();
@@ -498,13 +648,14 @@
     return doc;
   }
 
-  function issue() {
+  async function issue() {
     if (!validMonth(month.value) || renderTotals()) return;
     const competence = month.value;
     try {
       if (!jsPDF) throw new Error('O gerador de PDFs não foi carregado. Atualize a página.');
       let count = 0;
-      update(next => {
+      const filesByCompany = new Map();
+      if (!await update(next => {
         const batches = (next.issued[competence] ||= {});
         for (const company of next.companies.filter(row => selected.has(row.id))) {
           const { pending } = companyData(company, next);
@@ -515,10 +666,13 @@
           batch.employees.push(...pending);
           const files = Object.fromEntries(['receipts', 'summary'].map(kind =>
             [kind, buildDocument(batch, competence, kind)]));
-          generatedFiles.set(batch, files);
+          filesByCompany.set(company.id, files);
           count += pending.length;
         }
-      });
+      })) return;
+      for (const [id, files] of filesByCompany) {
+        generatedFiles.set(state.issued[competence][id], files);
+      }
       render();
       status(count ? `${count} recibo(s) emitido(s). Os PDFs estão disponíveis abaixo e no Histórico.` :
         'Os recibos desta competência já foram emitidos.');
@@ -527,7 +681,7 @@
     }
   }
 
-  function clearIssuance() {
+  async function clearIssuance() {
     const competence = month.value;
     if (!validMonth(competence) || managing) return;
     const rows = downloadRows(competence, id => selected.has(id));
@@ -542,12 +696,12 @@
     if (!confirmed) return;
 
     try {
-      update(next => {
+      if (!await update(next => {
         const batches = next.issued[competence];
         if (!batches) return;
         for (const [id] of rows) delete batches[id];
         if (!Object.keys(batches).length) delete next.issued[competence];
-      });
+      })) return;
       view.value = 'pending';
       render();
       status(`Emissão de ${periodLabel(competence)} limpa para ${labels}. Confira os valores e gere novamente.`);
@@ -582,8 +736,7 @@
   }
 
   function renderHistory() {
-    activate();
-    const periods = Object.keys(state?.issued || {}).sort().reverse().filter(key => downloadRows(key).length);
+    const periods = Object.keys((!reportError && state?.issued) || {}).sort().reverse().filter(key => downloadRows(key).length);
     historyEl.hidden = !periods.length;
     historyEl.innerHTML = periods.length ? `<h2>Adiantamentos em lote</h2>${periods.map(key => `
       <details class="lote-download"><summary>${periodLabel(key)} · ${downloadRows(key).length} empresa(s)</summary>
@@ -681,6 +834,12 @@
   }
 
   nav.addEventListener('click', open);
+  byId('lote-atualizar').addEventListener('click', () => refresh());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !page.hidden && !editor.open &&
+      !page.contains(document.activeElement)) refresh();
+  });
+  byId('lote-migrar').addEventListener('click', migrateLocal);
   byId('lote-importar').addEventListener('click', () => byId('lote-arquivo').click());
   byId('lote-arquivo').addEventListener('change', event => importFile(event.target.files[0]));
   byId('lote-gerenciar').addEventListener('click', () => {
@@ -695,6 +854,6 @@
   resultsEl.addEventListener('click', download);
   historyEl.addEventListener('click', download);
   window.adiantamentosEmLote = {
-    fechar: close, ativarSessao: activate, encerrarSessao: endSession, mostrarHistorico: renderHistory
+    fechar: close, ativarSessao: activate, encerrarSessao: endSession, mostrarHistorico: () => { activate(); refresh({ history: true }); }
   };
 })();

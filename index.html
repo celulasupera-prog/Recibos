@@ -13,7 +13,7 @@
 <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/pt.js"></script>
 <link rel="stylesheet" href="styles.css?v=20261207-10">
 
-<link rel="stylesheet" href="adiantamentos.css?v=2">
+<link rel="stylesheet" href="adiantamentos.css?v=4">
 </head>
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -1177,13 +1177,15 @@
       <p>Emita os recibos e a relação de líquidos de cada empresa.</p>
     </div>
     <div class="lote-actions">
-      <button class="lote-btn" type="button" id="lote-importar">Importar cadastro</button>
+      <button class="lote-btn" type="button" id="lote-atualizar">Atualizar dados</button>
+      <button class="lote-btn" type="button" id="lote-migrar" hidden>Migrar dados deste navegador</button>
+      <button class="lote-btn" type="button" id="lote-importar" hidden>Importar cadastro</button>
       <input id="lote-arquivo" type="file" accept=".json,application/json" hidden>
       <button class="lote-btn" id="lote-gerenciar" type="button" aria-pressed="false" hidden>Gerenciar funcionários</button>
     </div>
   </div>
   <div id="lote-status" class="lote-status" role="status" hidden></div>
-  <div id="lote-vazio" class="lote-card">
+  <div id="lote-vazio" class="lote-card" hidden>
     Importe o arquivo <strong>Cadastro-adiantamentos-Jaguar.json</strong> para começar.
   </div>
   <div id="lote-painel" hidden>
@@ -1413,7 +1415,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="app.js?v=20261207-adiantamentos"></script>
-<script src="adiantamentos.js?v=3"></script>
+<script src="adiantamentos.js?v=4"></script>
 
 </body>
 </html>
