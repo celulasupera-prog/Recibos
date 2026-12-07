@@ -226,6 +226,10 @@
     }
     byId('lote-totais').textContent = `${count} recibo(s) · ${brl(total)}${pending < count ? ` · ${pending} a emitir` : ''}`;
     byId('lote-gerar').disabled = !validMonth(month.value) || pending === 0 || invalid;
+    const clearButton = byId('lote-limpar');
+    clearButton.hidden = managing;
+    clearButton.disabled = !validMonth(month.value) ||
+      !downloadRows(month.value, id => selected.has(id)).length;
     return invalid;
   }
 
@@ -523,6 +527,37 @@
     }
   }
 
+  function clearIssuance() {
+    const competence = month.value;
+    if (!validMonth(competence) || managing) return;
+    const rows = downloadRows(competence, id => selected.has(id));
+    if (!rows.length) return;
+
+    const labels = rows.map(([, batch]) => batch.label).join(', ');
+    const confirmed = window.confirm(
+      `Limpar a emissão de ${periodLabel(competence)} para ${labels}?\n\n` +
+      'Os documentos dessas empresas serão retirados do Histórico deste mês. ' +
+      'Os cadastros e os ajustes de emissão do mês serão mantidos para gerar os recibos novamente.'
+    );
+    if (!confirmed) return;
+
+    try {
+      update(next => {
+        const batches = next.issued[competence];
+        if (!batches) return;
+        for (const [id] of rows) delete batches[id];
+        if (!Object.keys(batches).length) delete next.issued[competence];
+      });
+      view.value = 'pending';
+      render();
+      status(`Emissão de ${periodLabel(competence)} limpa para ${labels}. Confira os valores e gere novamente.`);
+      const generate = byId('lote-gerar');
+      (generate.disabled ? view : generate).focus({ preventScroll: true });
+    } catch (error) {
+      status(error.message, true);
+    }
+  }
+
   function downloadRows(competence, filter = () => true) {
     return Object.entries(state?.issued[competence] || {}).filter(([id]) => filter(id));
   }
@@ -654,6 +689,7 @@
   });
   byId('lote-editor-cancelar').addEventListener('click', () => editor.close());
   byId('lote-gerar').addEventListener('click', issue);
+  byId('lote-limpar').addEventListener('click', clearIssuance);
   month.addEventListener('change', () => { status(''); render(); });
   view.addEventListener('change', renderTotals);
   resultsEl.addEventListener('click', download);
