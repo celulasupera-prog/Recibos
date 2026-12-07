@@ -2024,10 +2024,31 @@ function lerValorOpcional(id) {
   return Number.isFinite(valor) ? valor : null;
 }
 
+function calcularAvosDecimo(inicio, competencia) {
+  if (!inicio || !competencia) return null;
+
+  const [ano, mes] = competencia.split('-').map(Number);
+  const [anoInicio, mesInicio, diaInicio] = inicio.split('-').map(Number);
+  if (anoInicio < ano) return mes;
+  if (anoInicio > ano || mesInicio > mes) return 0;
+
+  const ultimoDia = new Date(ano, mesInicio, 0).getDate();
+  const diasNoPrimeiroMes = ultimoDia - diaInicio + 1;
+  return mes - mesInicio + (diasNoPrimeiroMes >= 15 ? 1 : 0);
+}
+
+function definirModoAvosDecimo(manual) {
+  document.getElementById('f-decimo-avos').dataset.manual = String(manual);
+  calc();
+}
+
 function lerDadosDecimo(sal, competencia) {
   const primeira = document.getElementById('f-decimo-primeira').checked;
+  const calcularMetade = document.getElementById('f-decimo-metade').checked;
   const inicio = document.getElementById('f-decimo-inicio').value;
-  const avos = lerValorOpcional('f-decimo-avos');
+  const avosSugeridos = calcularAvosDecimo(inicio, competencia);
+  const avosManual = document.getElementById('f-decimo-avos').dataset.manual === 'true';
+  const avos = avosManual ? lerValorOpcional('f-decimo-avos') : avosSugeridos;
   const medias = lerValorOpcional('f-decimo-medias') ?? 0;
   const recebido = lerValorOpcional('f-decimo-adiantamento');
   const dependentes = lerValorOpcional('f-decimo-dependentes') ?? 0;
@@ -2035,14 +2056,17 @@ function lerDadosDecimo(sal, competencia) {
   const remuneracao = roundFiscal(sal + medias);
   const avosValidos = Number.isInteger(avos) && avos >= 1 && avos <= 12;
   const valorProporcional = avosValidos ? remuneracao * avos / 12 : 0;
-  const bruto = roundFiscal(primeira ? valorProporcional / 2 : valorProporcional);
+  const bruto = roundFiscal(primeira && calcularMetade ? valorProporcional / 2 : valorProporcional);
   const abatimento = primeira ? 0 : roundFiscal(recebido ?? 0);
   const baseFGTS = Math.max(roundFiscal(bruto - abatimento), 0);
   const anoTabelaValido = competencia.startsWith('2026-');
   let erro = '';
 
-  if (!avosValidos) erro = 'Informe de 1 a 12 avos do 13º.';
-  else if (sal < 0 || medias < 0 || remuneracao <= 0) erro = 'Informe uma remuneração válida para o 13º.';
+  if (!avosValidos) {
+    erro = !avosManual && avosSugeridos === 0
+      ? 'O período informado não tem mês com 15 dias de vínculo para gerar um avo de 13º.'
+      : 'Informe de 1 a 12 avos do 13º.';
+  } else if (sal < 0 || medias < 0 || remuneracao <= 0) erro = 'Informe uma remuneração válida para o 13º.';
   else if (!competencia) erro = 'Informe a competência do recibo de 13º.';
   else if (!primeira && (recebido === null || recebido < 0)) {
     erro = 'Informe o adiantamento já pago. Use 0,00 se não houve adiantamento.';
@@ -2070,14 +2094,17 @@ function lerDadosDecimo(sal, competencia) {
   }
 
   return {
-    primeira, inicio, avos, medias, recebido, dependentes, taxaFGTS, remuneracao, bruto, abatimento, baseFGTS,
-    anoTabelaValido, erro, rubricas,
+    primeira, calcularMetade, inicio, avos, avosManual, avosSugeridos, medias, recebido, dependentes,
+    taxaFGTS, remuneracao, bruto, abatimento, baseFGTS, anoTabelaValido, erro, rubricas,
     titulo: primeira ? '13º Salário - Adiantamento' : '13º Salário - Integral'
   };
 }
 
 function restaurarCamposDecimo(dados = {}) {
   document.getElementById('f-decimo-primeira').checked = dados.primeira === true;
+  document.getElementById('f-decimo-metade').checked = dados.calcularMetade !== false;
+  const avosManual = dados.avosManual ?? (dados.avos != null);
+  document.getElementById('f-decimo-avos').dataset.manual = String(avosManual);
   const campos = {
     'f-decimo-inicio': dados.inicio,
     'f-decimo-avos': dados.avos,
@@ -2836,6 +2863,14 @@ function renderPreview() {
   const vetorial = usaModeloReciboVetorial(d.folha) && !!jsPDF;
   if (d.decimo) {
     document.getElementById('decimo-integral-campos').hidden = d.decimo.primeira;
+    document.getElementById('decimo-metade-campo').hidden = !d.decimo.primeira;
+    if (!d.decimo.avosManual) document.getElementById('f-decimo-avos').value = d.decimo.avos ?? '';
+    document.getElementById('decimo-avos-auto').hidden = !d.decimo.avosManual;
+    document.getElementById('decimo-avos-fonte').textContent = d.decimo.avosManual
+      ? 'Ajuste manual'
+      : (d.decimo.avosSugeridos === null
+        ? 'Selecione a data de início e a competência para preencher automaticamente.'
+        : 'Cálculo automático até o fim da competência.');
     document.getElementById('decimo-modo').textContent = d.decimo.primeira
       ? 'Adiantamento. Use o salário do mês anterior ao pagamento.'
       : 'Integral (quitação). Use o salário de dezembro e informe o adiantamento já pago.';
@@ -4735,7 +4770,10 @@ function detalharDecimo(d) {
     [f.titulo, [
       ...(f.inicio ? [`Data de início: ${formatDateBRFromInput(f.inicio)}`] : []),
       `Salário (${fmtBRL(d.sal)}) + médias e adicionais (${fmtBRL(f.medias)}) = ${fmtBRL(f.remuneracao)}`,
-      `${fmtBRL(f.remuneracao)} × ${f.avos}/12${f.primeira ? ' × 50%' : ''} = ${fmtBRL(f.bruto)}`,
+      f.avosManual
+        ? `Avos informados manualmente: ${f.avos}/12.`
+        : `Avos calculados até o fim da competência: ${f.avos}/12 (mínimo de 15 dias de vínculo no mês).`,
+      `${fmtBRL(f.remuneracao)} × ${f.avos}/12${f.primeira ? (f.calcularMetade ? ' × 50%' : ' × 100%') : ''} = ${fmtBRL(f.bruto)}`,
       ...(f.primeira ? [] : [`Adiantamento já pago: ${fmtBRL(f.abatimento)}`])
     ]],
     ['INSS', f.primeira

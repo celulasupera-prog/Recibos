@@ -355,13 +355,25 @@
         </label>
         <div class="field-hint" id="decimo-modo"></div>
       </div>
+      <div id="decimo-metade-campo" hidden>
+        <label class="decimo-check" for="f-decimo-metade" style="display:flex;align-items:center;gap:.5rem;font-size:.85rem;">
+          <input type="checkbox" id="f-decimo-metade" checked onchange="calc()">
+          Calcular 50%
+        </label>
+        <div class="field-hint">Desmarque para calcular 100% do valor proporcional.</div>
+      </div>
       <div class="field">
         <label for="f-decimo-inicio">Data de início</label>
         <input type="date" id="f-decimo-inicio" oninput="calc()">
       </div>
       <div class="field">
         <label for="f-decimo-avos">Avos do 13º</label>
-        <input type="number" id="f-decimo-avos" min="1" max="12" step="1" placeholder="1 a 12" oninput="calc()">
+        <input type="number" id="f-decimo-avos" min="0" max="12" step="1" placeholder="1 a 12"
+               aria-describedby="decimo-avos-fonte" oninput="definirModoAvosDecimo(true)">
+        <div class="field-hint" id="decimo-avos-fonte"></div>
+        <button type="button" class="hcbtn" id="decimo-avos-auto" hidden onclick="definirModoAvosDecimo(false)">
+          Voltar ao cálculo automático
+        </button>
       </div>
       <div class="field">
         <label for="f-decimo-medias">Médias e adicionais (R$)</label>
@@ -1173,7 +1185,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=20261207-06"></script>
+<script src="app.js?v=20261207-07"></script>
 
 </body>
 </html>
