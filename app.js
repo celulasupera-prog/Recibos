@@ -288,7 +288,6 @@ let empresaEditando = null;
 let empresaVerbasEditando = null;
 let verbasPadraoTemp = [];
 let feriadoEditando = null;
-let loginGalaxy = null;
 let feriadosSyncReady = false;
 let feriadosRemoteUnsupported = false;
 let configVerbaDragState = { from: null, over: null, position: null };
@@ -308,72 +307,98 @@ function getConfigDesc(autoType, fallback = '') {
   return desc || fallback;
 }
 
-function initLoginGalaxy() {
-  const starsWrap = document.getElementById('stars');
-  const host = document.getElementById('pg-login');
-  if (!starsWrap || !host) return;
-  if (loginGalaxy?.destroy) loginGalaxy.destroy();
+function iniciarAnimacaoLogin() {
+  const tela = document.getElementById('pg-login');
+  const svg = document.getElementById('login-scene-svg');
+  if (!svg || typeof svg.createSVGPoint !== 'function') return;
+  const reduzirMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const senha = document.getElementById('login-senha');
+  const email = document.getElementById('login-email');
+  const pupilas = [...svg.querySelectorAll('circle[id*="Pupil"]')].map(el => ({
+    el, x: Number(el.getAttribute('cx')), y: Number(el.getAttribute('cy'))
+  }));
 
-  const palette = [
-    '#ff9a9a',
-    '#ff7a7a',
-    '#ef5757',
-    '#d94444',
-    '#ffb184',
-    '#ffc1a9'
-  ];
-  let stars = [];
-
-  function createStar() {
-    const star = document.createElement('i');
-    star.className = 'star';
-    const isSparkle = Math.random() < 0.1;
-    if (isSparkle) star.classList.add('sparkle');
-    const size = isSparkle
-      ? (2.1 + Math.random() * 2.2)
-      : (Math.random() < 0.12 ? (1.7 + Math.random() * 1.5) : (0.6 + Math.random() * 1.2));
-    star.style.width = `${size}px`;
-    star.style.height = `${size}px`;
-    star.style.top = `${Math.random() * 100}%`;
-    star.style.left = `${Math.random() * 100}%`;
-    star.style.backgroundColor = palette[Math.floor(Math.random() * palette.length)];
-    star.style.opacity = (isSparkle ? 0.55 : 0.35 + Math.random() * 0.65).toFixed(2);
-    star.style.animationDuration = isSparkle
-      ? `${2.5 + Math.random() * 4}s, ${10 + Math.random() * 16}s`
-      : `${4 + Math.random() * 8}s, ${14 + Math.random() * 28}s`;
-    star.style.animationDelay = `${Math.random() * 6}s, ${Math.random() * 10}s`;
-    star.style.setProperty('--dx', `${(-8 + Math.random() * 16).toFixed(1)}px`);
-    star.style.setProperty('--dy', `${(-6 + Math.random() * 12).toFixed(1)}px`);
-    return star;
+  function olhar(ponto) {
+    for (const { el, x, y } of pupilas) {
+      const dx = ponto ? ponto.x - x : 0;
+      const dy = ponto ? ponto.y - y : 0;
+      const escala = Math.min(1, 4 / (Math.hypot(dx, dy) || 1));
+      el.setAttribute('cx', x + dx * escala);
+      el.setAttribute('cy', y + dy * escala);
+    }
   }
 
-  const drawStars = () => {
-    const w = host.clientWidth || window.innerWidth;
-    const h = host.clientHeight || window.innerHeight;
-    const density = Math.min(Math.max((w * h) / 7000, 180), 520);
-    starsWrap.innerHTML = '';
-    stars = Array.from({ length: Math.round(density) }).map(() => createStar());
-    stars.forEach(star => starsWrap.appendChild(star));
-  };
+  function pontoNaCena(x, y) {
+    const matriz = svg.getScreenCTM();
+    if (!matriz) return null;
+    const ponto = svg.createSVGPoint();
+    ponto.x = x;
+    ponto.y = y;
+    return ponto.matrixTransform(matriz.inverse());
+  }
 
-  drawStars();
-  window.addEventListener('resize', drawStars);
-  loginGalaxy = {
-    destroy() {
-      window.removeEventListener('resize', drawStars);
-      starsWrap.innerHTML = '';
-    }
-  };
+  tela.addEventListener('pointermove', event => {
+    if (reduzirMovimento.matches || event.pointerType !== 'mouse' || document.activeElement === senha) return;
+    olhar(pontoNaCena(event.clientX, event.clientY));
+  });
+  tela.addEventListener('pointerleave', () => {
+    if (document.activeElement !== senha) olhar(null);
+  });
+  email.addEventListener('focus', () => {
+    if (reduzirMovimento.matches) return;
+    const campo = email.getBoundingClientRect();
+    olhar(pontoNaCena(campo.left, campo.top + campo.height / 2));
+  });
+  senha.addEventListener('focus', () => {
+    if (!reduzirMovimento.matches) olhar({ x: 90, y: 420 });
+  });
+  senha.addEventListener('blur', () => olhar(null));
+}
+
+function alternarSenhaLogin() {
+  const senha = document.getElementById('login-senha');
+  const botao = document.getElementById('login-mostrar-senha');
+  const mostrar = senha.type === 'password';
+  senha.type = mostrar ? 'text' : 'password';
+  botao.classList.toggle('mostrando-senha', mostrar);
+  botao.setAttribute('aria-label', mostrar ? 'Ocultar senha' : 'Mostrar senha');
+  senha.focus();
+}
+
+function limparSessaoRecibos() {
+  for (const storage of [localStorage, sessionStorage]) {
+    storage.removeItem('sb_token');
+    storage.removeItem('sb_user');
+  }
+}
+
+function obterSessaoRecibos() {
+  for (const storage of [sessionStorage, localStorage]) {
+    const token = storage.getItem('sb_token');
+    const user = safeParseJSON(storage.getItem('sb_user'), null);
+    if (token && user?.id) return { token, user };
+  }
+  return null;
 }
 
 // ── AUTH ──
 async function fazerLogin() {
   const email = document.getElementById('login-email').value.trim();
-  const senha = document.getElementById('login-senha').value;
-  const lembrarSenha = document.getElementById('login-remember')?.checked;
+  const senhaEl = document.getElementById('login-senha');
+  const senha = senhaEl.value;
+  const lembrar = document.getElementById('login-remember').checked;
   const errEl = document.getElementById('login-err');
-  errEl.style.display = 'none';
-  if (!email || !senha) { errEl.textContent = 'Preencha email e senha.'; errEl.style.display = 'block'; return; }
+  const botao = document.getElementById('login-submit');
+  if (botao.disabled) return;
+  errEl.hidden = true;
+  if (!email || !senha) {
+    errEl.textContent = 'Preencha o e-mail e a senha.';
+    errEl.hidden = false;
+    return;
+  }
+
+  botao.disabled = true;
+  botao.textContent = 'Entrando…';
   try {
     const res = await fetch(SB_URL + '/auth/v1/token?grant_type=password', {
       method: 'POST',
@@ -381,43 +406,52 @@ async function fazerLogin() {
       body: JSON.stringify({ email, password: senha })
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error_description || data.msg || 'Erro ao entrar');
-    currentUser = data.user;
-    localStorage.setItem('sb_token', data.access_token);
-    localStorage.setItem('sb_user', JSON.stringify(data.user));
-    if (lembrarSenha) {
+    if (!res.ok) {
+      const mensagem = data.code === 'invalid_credentials' || data.error_code === 'invalid_credentials'
+        ? 'E-mail ou senha inválidos.'
+        : (data.error_description || data.msg || 'Não foi possível entrar.');
+      throw new Error(mensagem);
+    }
+
+    limparSessaoRecibos();
+    const storage = lembrar ? localStorage : sessionStorage;
+    storage.setItem('sb_token', data.access_token);
+    storage.setItem('sb_user', JSON.stringify(data.user));
+    if (lembrar) {
       localStorage.setItem(LOGIN_REMEMBER_KEY, '1');
       localStorage.setItem(LOGIN_REMEMBER_EMAIL_KEY, email);
-      localStorage.setItem(LOGIN_REMEMBER_SENHA_KEY, senha);
     } else {
       localStorage.removeItem(LOGIN_REMEMBER_KEY);
       localStorage.removeItem(LOGIN_REMEMBER_EMAIL_KEY);
-      localStorage.removeItem(LOGIN_REMEMBER_SENHA_KEY);
     }
+    localStorage.removeItem(LOGIN_REMEMBER_SENHA_KEY);
+    senhaEl.value = '';
+    senhaEl.type = 'password';
+    const mostrarSenha = document.getElementById('login-mostrar-senha');
+    mostrarSenha.classList.remove('mostrando-senha');
+    mostrarSenha.setAttribute('aria-label', 'Mostrar senha');
+    currentUser = data.user;
     await initApp();
   } catch(e) {
     errEl.textContent = e.message;
-    errEl.style.display = 'block';
+    errEl.hidden = false;
+  } finally {
+    botao.disabled = false;
+    botao.textContent = 'Entrar';
   }
 }
 
 function carregarLoginLembrado() {
   const lembrar = localStorage.getItem(LOGIN_REMEMBER_KEY) === '1';
   const email = localStorage.getItem(LOGIN_REMEMBER_EMAIL_KEY) || '';
-  const senha = localStorage.getItem(LOGIN_REMEMBER_SENHA_KEY) || '';
-  const emailEl = document.getElementById('login-email');
-  const senhaEl = document.getElementById('login-senha');
-  const lembrarEl = document.getElementById('login-remember');
-
-  if (emailEl) emailEl.value = email;
-  if (senhaEl) senhaEl.value = lembrar ? senha : '';
-  if (lembrarEl) lembrarEl.checked = lembrar;
+  localStorage.removeItem(LOGIN_REMEMBER_SENHA_KEY);
+  document.getElementById('login-email').value = lembrar ? email : '';
+  document.getElementById('login-remember').checked = lembrar;
 }
 
 async function fazerLogout() {
   fecharTourRecibos();
-  localStorage.removeItem('sb_token');
-  localStorage.removeItem('sb_user');
+  limparSessaoRecibos();
   currentUser = null;
   feriadosSyncReady = false;
   feriadosRemoteUnsupported = false;
@@ -1137,7 +1171,7 @@ function bindEmpresaVerbasModalActions() {
 
 // ── INIT ──
 window.onload = async () => {
-  initLoginGalaxy();
+  iniciarAnimacaoLogin();
   carregarLoginLembrado();
   bindEmpresaVerbasModalActions();
 
@@ -1156,10 +1190,9 @@ window.onload = async () => {
   applyAutoDiasHE();
 
   // verifica se já tem sessão salva
-  const token = localStorage.getItem('sb_token');
-  const user  = localStorage.getItem('sb_user');
-  if (token && user) {
-    currentUser = JSON.parse(user);
+  const sessao = obterSessaoRecibos();
+  if (sessao) {
+    currentUser = sessao.user;
     await initApp();
   }
   // se não tem sessão, mostra login (já visível por padrão)
@@ -3885,7 +3918,7 @@ const SB_URL = 'https://vexaeculstthppbqmxqj.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZleGFlY3Vsc3R0aHBwYnFteHFqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQwMzM0NzIsImV4cCI6MjA4OTYwOTQ3Mn0.u-FLKKFarm_oqQeLhdOxx_zVDvDey2cQT209jdU1oQs';
 
 async function sbFetch(path, options={}) {
-  const token = localStorage.getItem('sb_token') || SB_KEY;
+  const token = sessionStorage.getItem('sb_token') || localStorage.getItem('sb_token') || SB_KEY;
   const headers = {
     'apikey': SB_KEY,
     'Authorization': 'Bearer ' + token,
@@ -3899,8 +3932,7 @@ async function sbFetch(path, options={}) {
     // JWT expirado — limpa sessão e volta para o login
     if (res.status === 401) {
       fecharTourRecibos();
-      localStorage.removeItem('sb_token');
-      localStorage.removeItem('sb_user');
+      limparSessaoRecibos();
       document.getElementById('pg-login').style.display = 'flex';
       document.getElementById('pg-main').style.display = 'none';
       document.getElementById('pg-hist').style.display = 'none';

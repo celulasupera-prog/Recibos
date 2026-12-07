@@ -860,80 +860,71 @@ body{font-family:'Lato',sans-serif;background:var(--bg);color:var(--ink);min-hei
 
 /* LOGIN PAGE */
 #pg-login{
-  display:flex;align-items:center;justify-content:center;
-  min-height:100vh;background:var(--ink);position:fixed;
-  top:0;left:0;right:0;bottom:0;z-index:500;
-  overflow:hidden;
+  position:fixed;inset:0;z-index:500;
+  display:flex;overflow:auto;
+  background:#fff;color:#17181c;
+  font-family:'Plus Jakarta Sans','Lato',sans-serif;
 }
-#sky{
-  position:absolute;
-  inset:0;
-  width:100%;
-  height:100%;
-  background-color:#000029;
+.login-scene{
+  flex:0 0 58%;min-width:0;
+  display:grid;place-items:center;overflow:hidden;
+  padding:clamp(1rem,4vw,4.5rem);
+  background:#e8e8e8;
 }
-#stars{
-  position:relative;
-  width:100%;
-  height:100%;
+#login-scene-svg{display:block;width:min(100%,620px);height:auto;max-height:83vh;overflow:visible;}
+#login-scene-svg circle[id*="Pupil"]{transition:cx .12s ease,cy .12s ease;}
+.login-panel{
+  flex:1;min-width:0;display:grid;place-items:center;
+  padding:clamp(1.5rem,5vw,5rem) clamp(1.5rem,4vw,4rem);
 }
-.star{
-  position:absolute;
-  border-radius:50%;
-  box-shadow:0 0 3px 1px rgba(255,170,170,.35);
-  animation-name:login-twinkle, login-drift;
-  animation-iteration-count:infinite, infinite;
-  animation-timing-function:ease-in-out, linear;
-  will-change:opacity, transform;
+.login-box{width:min(100%,340px);}
+.login-brand{text-align:center;font-size:1.05rem;font-weight:800;margin-bottom:2rem;}
+.login-brand strong{color:var(--accent);}
+.login-title{font-size:clamp(1.65rem,3vw,2rem);letter-spacing:-.04em;text-align:center;}
+.login-sub{font-size:.88rem;color:var(--ink2);text-align:center;margin:.5rem 0 2rem;}
+.login-field{display:flex;flex-direction:column;gap:.55rem;margin-bottom:1.25rem;}
+.login-field label{font-size:.84rem;font-weight:700;}
+.login-field input{
+  width:100%;border:none;border-bottom:1.5px solid #9b9da5;
+  border-radius:0;background:transparent;color:inherit;
+  font:inherit;font-size:1rem;padding:.42rem 0 .68rem;
 }
-.star.sparkle{
-  box-shadow:0 0 7px 2px rgba(255,120,120,.58), 0 0 14px 5px rgba(220,70,70,.3);
+.login-field input:focus{outline:none;border-bottom-color:var(--accent);box-shadow:0 1px 0 var(--accent);}
+.login-password-wrap{position:relative;}
+.login-password-wrap input{padding-right:2.75rem;}
+.login-eye{
+  position:absolute;right:0;top:50%;transform:translateY(-50%);
+  display:grid;place-items:center;width:40px;height:40px;
+  border:0;border-radius:8px;background:transparent;color:var(--ink2);cursor:pointer;
 }
-.star.sparkle::before,
-.star.sparkle::after{
-  content:'';
-  position:absolute;
-  left:50%;
-  top:50%;
-  transform:translate(-50%,-50%);
-  background:rgba(255,170,170,.7);
-  border-radius:999px;
+.login-eye:hover{color:var(--ink);background:#f3f3f4;}
+.login-eye svg{width:20px;height:20px;}
+.login-eye-slash{display:none;}
+.login-eye.mostrando-senha .login-eye-slash{display:block;}
+.login-remember{display:inline-flex;align-items:center;gap:.55rem;font-size:.83rem;color:var(--ink2);cursor:pointer;}
+.login-remember input{width:16px;height:16px;accent-color:var(--accent);}
+.login-err{margin-top:.9rem;font-size:.82rem;line-height:1.4;color:var(--red);}
+.btn-login{
+  width:100%;margin-top:1.4rem;padding:.86rem 1.15rem;
+  border:0;border-radius:999px;background:#17181c;color:#fff;
+  font:inherit;font-size:.9rem;font-weight:700;cursor:pointer;
 }
-.star.sparkle::before{ width:180%; height:1px; }
-.star.sparkle::after{ width:1px; height:180%; }
-@keyframes login-twinkle{
-  0%,100%{opacity:.25}
-  50%{opacity:1}
+.btn-login:hover:not(:disabled){background:#33343a;}
+.btn-login:disabled{opacity:.65;cursor:progress;}
+#pg-login button:focus-visible,#login-remember:focus-visible{
+  outline:2px solid var(--accent);outline-offset:3px;
 }
-@keyframes login-drift{
-  0%{transform:translate3d(0,0,0)}
-  50%{transform:translate3d(var(--dx), var(--dy), 0)}
-  100%{transform:translate3d(0,0,0)}
+@media (max-width:760px){
+  #pg-login{flex-direction:column;}
+  .login-scene{flex:0 0 auto;padding:1rem 1.5rem 0;}
+  #login-scene-svg{width:min(66%,220px);max-height:147px;}
+  .login-panel{align-items:start;padding:1.55rem 1.5rem 2rem;}
+  .login-brand{margin-bottom:.85rem;}
+  .login-sub{margin-bottom:1.4rem;}
 }
-.login-overlay{
-  position:absolute;
-  inset:0;
-  background:radial-gradient(circle at 30% 20%, rgba(180,40,40,.12), transparent 45%),
-             radial-gradient(circle at 70% 80%, rgba(120,22,22,.14), transparent 50%),
-             rgba(5, 7, 12, .62);
+@media (prefers-reduced-motion:reduce){
+  #login-scene-svg circle[id*="Pupil"]{transition:none;}
 }
-.login-box{
-  background:#fff;border-radius:12px;padding:2.5rem;
-  width:100%;max-width:380px;box-shadow:0 8px 40px rgba(0,0,0,.3);
-  position:relative;
-  z-index:2;
-}
-.login-logo{ font-family:'Syne',sans-serif;font-size:1.6rem;font-weight:800;color:var(--ink);text-align:center;margin-bottom:.25rem; }
-.login-sub{ font-size:.82rem;color:var(--ink3);text-align:center;margin-bottom:2rem; }
-.login-field{ display:flex;flex-direction:column;gap:.3rem;margin-bottom:1rem; }
-.login-field label{ font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink2); }
-.login-field input{ font-family:'Lato',sans-serif;font-size:.95rem;padding:.65rem .85rem;border:1.5px solid var(--border);border-radius:6px;outline:none;transition:border-color .15s; }
-.login-field input:focus{ border-color:var(--accent); }
-.login-remember{ display:flex;align-items:center;gap:.5rem;font-size:.8rem;color:var(--ink2);margin-top:.1rem;user-select:none; }
-.login-remember input{ width:14px;height:14px;accent-color:var(--accent);cursor:pointer; }
-.btn-login{ width:100%;font-family:'Syne',sans-serif;font-size:.85rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--accent);color:#fff;border:none;border-radius:6px;padding:.8rem;cursor:pointer;margin-top:.5rem;transition:background .18s; }
-.btn-login:hover{ background:#a83232; }
-.login-err{ font-size:.78rem;color:var(--red);text-align:center;margin-top:.5rem; }
 
 /* EMPRESAS PAGE */
 #pg-empresas{display:none;padding:1.5rem;max-width:800px;margin:0 auto;}
