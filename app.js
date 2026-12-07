@@ -432,6 +432,7 @@ function alternarSenhaLogin() {
 }
 
 function limparSessaoRecibos() {
+  window.adiantamentosEmLote?.encerrarSessao();
   for (const storage of [localStorage, sessionStorage]) {
     storage.removeItem('sb_token');
     storage.removeItem('sb_user');
@@ -548,6 +549,7 @@ async function initApp() {
   document.getElementById('pg-login').style.display = 'none';
   document.getElementById('pg-main').style.display = 'block';
   document.getElementById('btn-recibo').style.display = 'block';
+  window.adiantamentosEmLote?.ativarSessao();
   document.getElementById('user-badge').style.display = 'flex';
   document.getElementById('user-email-badge').textContent = currentUser.email;
   document.getElementById('btn-logout').style.display = 'block';
@@ -717,6 +719,7 @@ if (getTipoFolhaKey() !== 'ferias') {
 }
 
 async function showEmpresas() {
+  window.adiantamentosEmLote?.fechar();
   document.getElementById('pg-main').style.display = 'none';
   document.getElementById('pg-hist').style.display = 'none';
   document.getElementById('pg-config').style.display = 'none';
@@ -3252,8 +3255,8 @@ function buildViaHTML(d) {
 </div>`;
 }
 
-function criarPDFReciboVetorial(d, rubricas) {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true, putOnlyUsedFonts: true });
+function criarPDFReciboVetorial(d, rubricas, documento) {
+  const doc = documento ?? new jsPDF({ unit: 'mm', format: 'a4', compress: true, putOnlyUsedFonts: true });
   doc.setProperties({ title: 'Recibo de Pagamento' });
   doc.setLineWidth(0.23);
 
@@ -4079,6 +4082,8 @@ async function salvar() {
   }
 }
 async function showHist() {
+  window.adiantamentosEmLote?.fechar();
+  window.adiantamentosEmLote?.mostrarHistorico();
   document.getElementById('pg-main').style.display='none';
   document.getElementById('pg-hist').style.display='block';
   document.getElementById('pg-config').style.display='none';
@@ -4150,6 +4155,7 @@ document.addEventListener('click', (event) => {
 });
 
 function showMain() {
+  window.adiantamentosEmLote?.fechar();
   document.getElementById('pg-main').style.display='block';
   document.getElementById('pg-hist').style.display='none';
   document.getElementById('pg-config').style.display='none';
@@ -4549,6 +4555,7 @@ function removerFeriado(data) {
 }
 
 function showFeriados() {
+  window.adiantamentosEmLote?.fechar();
   document.getElementById('pg-main').style.display='none';
   document.getElementById('pg-hist').style.display='none';
   document.getElementById('pg-config').style.display='none';
@@ -5086,6 +5093,7 @@ function showConfig() {
     toast('Acesso às fórmulas liberado apenas para admin.', 'err');
     return;
   }
+  window.adiantamentosEmLote?.fechar();
   const CONFIG_PASS = normalizeSharedSettings(feriadosConfig?.[SHARED_SETTINGS_KEY]).cfgSenha;
   const input = prompt('Digite a senha para acessar as Fórmulas:');
   if (input === null) return;
@@ -5105,6 +5113,7 @@ function showConfig() {
 }
 
 function showMain_config() {
+  window.adiantamentosEmLote?.fechar();
   document.getElementById('pg-main').style.display='block';
   document.getElementById('pg-hist').style.display='none';
   document.getElementById('pg-config').style.display='none';
@@ -5428,6 +5437,7 @@ function calcVerba(v, sal, salDia, valDias) {
 
   
 function showSenhaTab() {
+  window.adiantamentosEmLote?.fechar();
   document.getElementById('pg-main').style.display='none';
   document.getElementById('pg-hist').style.display='none';
   document.getElementById('pg-config').style.display='none';
@@ -5462,6 +5472,7 @@ let adminData = { recibos: [], grupos: [], empresas: [] };
 
 async function showAdmin() {
   if (!currentUser?.isAdmin) return;
+  window.adiantamentosEmLote?.fechar();
   ['pg-main','pg-hist','pg-config','pg-empresas','pg-feriados','pg-senha'].forEach(id => {
     document.getElementById(id).style.display = 'none';
   });

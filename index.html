@@ -13,6 +13,7 @@
 <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/pt.js"></script>
 <link rel="stylesheet" href="styles.css?v=20261207-10">
 
+<link rel="stylesheet" href="adiantamentos.css?v=1">
 </head>
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -46,6 +47,7 @@
   </button>
 
   <button class="hbtn ghost" onclick="showHist()">Histórico</button>
+  <button class="hbtn ghost" type="button" id="btn-adiantamentos" hidden>Adiantamentos em lote</button>
 
   <button class="hbtn solid" onclick="novoRecibo()">
     <svg class="ico"><use href="#i-plus"/></svg> Novo
@@ -1168,12 +1170,65 @@
   </div>
 </div>
 
+<section id="pg-adiantamentos" class="lote-page" hidden aria-labelledby="lote-titulo">
+  <div class="lote-header">
+    <div>
+      <h1 id="lote-titulo" tabindex="-1">Adiantamentos em lote</h1>
+      <p>Emita os recibos e a relação de líquidos de cada empresa.</p>
+    </div>
+    <div class="lote-actions">
+      <button class="lote-btn" type="button" id="lote-importar">Importar cadastro</button>
+      <input id="lote-arquivo" type="file" accept=".json,application/json" hidden>
+      <button class="lote-btn" id="lote-gerenciar" type="button" aria-pressed="false" hidden>Gerenciar funcionários</button>
+    </div>
+  </div>
+  <div id="lote-status" class="lote-status" role="status" hidden></div>
+  <div id="lote-vazio" class="lote-card">
+    Importe o arquivo <strong>Cadastro-adiantamentos-Jaguar.json</strong> para começar.
+  </div>
+  <div id="lote-painel" hidden>
+    <div class="lote-card lote-bar">
+      <label>Competência <input id="lote-competencia" type="month" required></label>
+      <div class="lote-totais" id="lote-totais" aria-live="polite"></div>
+      <div class="lote-actions">
+        <button class="lote-btn lote-primary" type="button" id="lote-gerar">Gerar recibos</button>
+      </div>
+    </div>
+    <div id="lote-empresas"></div>
+    <div id="lote-resultados" class="lote-card" hidden></div>
+  </div>
+</section>
+
+<dialog id="lote-editor" class="lote-editor" aria-labelledby="lote-editor-titulo">
+  <form id="lote-form">
+    <h2 id="lote-editor-titulo">Funcionário</h2>
+    <div class="lote-form-grid">
+      <label>Código<input name="code" required maxlength="24"></label>
+      <label class="lote-span2">Nome<input name="name" required maxlength="180"></label>
+      <label class="lote-span2">Cargo<input name="role" maxlength="120"></label>
+      <label>Admissão<input name="start" type="date"></label>
+      <label>CBO<input name="cbo" maxlength="12"></label>
+      <label>Departamento<input name="department" maxlength="24"></label>
+      <label>Filial<input name="branch" maxlength="24"></label>
+      <label>Salário base (R$)<input name="salary" type="text" inputmode="decimal" required></label>
+      <label>Valor padrão (R$)<input name="amount" type="text" inputmode="decimal" required></label>
+      <label class="lote-inline"><input type="checkbox" name="enabled"> Habilitado para emissão</label>
+    </div>
+    <p id="lote-editor-erro" class="lote-editor-erro" role="alert" hidden></p>
+    <div class="lote-actions">
+      <button class="lote-btn" type="button" id="lote-editor-cancelar">Cancelar</button>
+      <button class="lote-btn lote-primary" type="submit">Salvar funcionário</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- HISTORY -->
 <div id="pg-hist">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem">
     <div style="font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:800">Histórico de Recibos</div>
       <button class="hbtn solid" onclick="novoRecibo();showMain()"><svg class="ico"><use href="#i-plus"/></svg> Novo Recibo</button>
   </div>
+  <section id="lote-historico" class="lote-card" hidden aria-label="Histórico de adiantamentos em lote"></section>
   <div class="hist-grid" id="hist-grid"></div>
 </div>
 
@@ -1349,7 +1404,8 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=20261207-11"></script>
+<script src="app.js?v=20261207-adiantamentos"></script>
+<script src="adiantamentos.js?v=1"></script>
 
 </body>
 </html>
