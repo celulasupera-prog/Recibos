@@ -342,10 +342,11 @@
     const registration = employee.archived ? 'Arquivado' : employee.enabled ? 'Habilitado' : 'Desabilitado';
     let controls;
     if (managing) {
-      controls = `<td>${registration}</td>
+      const registrationState = employee.archived ? 'archived' : enabled ? 'enabled' : 'disabled';
+      controls = `<td class="lote-registration" data-registration="${registrationState}">${registration}</td>
         <td><div class="lote-actions">
           <button type="button" class="lote-btn" data-action="edit">${employee.archived ? 'Editar arquivado' : 'Editar'}</button>
-          <button type="button" class="lote-btn" data-action="toggle">${action}</button>
+          <button type="button" class="lote-btn" data-action="toggle" data-registration="${registrationState}">${action}</button>
           ${employee.archived ? '' : '<button type="button" class="lote-btn" data-action="delete">Excluir</button>'}
         </div></td>`;
     } else if (issued) {

@@ -45,6 +45,7 @@
 .lote-table th, .lote-table td { border-bottom: 1px solid var(--border); padding: .48rem .5rem; text-align: left; }
 .lote-table th { color: var(--ink2); font-size: .76rem; white-space: nowrap; }
 .lote-table tr:last-child td { border-bottom: 0; }
+.lote-table tbody > tr:nth-child(even of [data-employee]:not([hidden])) { background: #f2f4f7; }
 .lote-table td:nth-child(3) { white-space: nowrap; }
 .lote-table input[type=text] { width: 7.1rem; }
 .lote-btn {
@@ -59,6 +60,28 @@
 .lote-btn:hover, .lote-btn[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
 .lote-btn.lote-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 .lote-btn:disabled { opacity: .48; cursor: default; }
+.lote-registration { font-weight: 700; }
+.lote-registration[data-registration=enabled] { color: #286047; }
+.lote-registration[data-registration=disabled] { color: #854533; }
+.lote-registration[data-registration=archived] { color: var(--ink2); }
+.lote-btn[data-action=toggle][data-registration=disabled] {
+  color: #286047;
+  background: #edf6ef;
+  border-color: #cadfd1;
+}
+.lote-btn[data-action=toggle][data-registration=disabled]:hover {
+  background: #e0efe5;
+  border-color: #9dbdaa;
+}
+.lote-btn[data-action=toggle][data-registration=enabled] {
+  color: #854533;
+  background: #faf0eb;
+  border-color: #e9d3c9;
+}
+.lote-btn[data-action=toggle][data-registration=enabled]:hover {
+  background: #f4e4dc;
+  border-color: #ccafa1;
+}
 .lote-download { border-top: 1px solid var(--border); padding: .7rem 0; }
 .lote-download:last-child { padding-bottom: 0; }
 .lote-results-title { margin-bottom: .75rem; }
