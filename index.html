@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/pt.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261207-09">
+<link rel="stylesheet" href="styles.css?v=20261207-10">
 
 </head>
 <body>
@@ -109,12 +109,15 @@
           <!-- Semicircle body: arc from (-50,480) to (270,480) -->
           <path d="M -50,480 A160,160 0 0,1 270,480 Z" fill="#F4782A"/>
           <!-- Left eye white -->
-          <circle cx="80"  cy="358" r="11" fill="white"/>
+          <g class="login-olho">
+            <circle cx="80"  cy="358" r="11" fill="white"/>
+            <circle id="oPupilL" cx="80"  cy="358" r="6" fill="#1A1A1A" clip-path="url(#cpOL)"/>
+          </g>
           <!-- Right eye white -->
-          <circle cx="130" cy="358" r="11" fill="white"/>
-          <!-- Pupils -->
-          <circle id="oPupilL" cx="80"  cy="358" r="6" fill="#1A1A1A" clip-path="url(#cpOL)"/>
-          <circle id="oPupilR" cx="130" cy="358" r="6" fill="#1A1A1A" clip-path="url(#cpOR)"/>
+          <g class="login-olho">
+            <circle cx="130" cy="358" r="11" fill="white"/>
+            <circle id="oPupilR" cx="130" cy="358" r="6" fill="#1A1A1A" clip-path="url(#cpOR)"/>
+          </g>
           <!-- Happy mouth -->
           <path id="oMouth"
                 d="M 65,385 Q 105,408 145,385"
@@ -135,11 +138,14 @@
         <g id="gPurple">
           <rect x="130" y="100" width="155" height="380" rx="14" fill="#6B4EFF"/>
           <!-- Eye whites -->
-          <circle cx="163" cy="175" r="14" fill="white"/>
-          <circle cx="233" cy="175" r="14" fill="white"/>
-          <!-- Pupils -->
-          <circle id="pPupilL" cx="163" cy="175" r="8" fill="#1A1A1A" clip-path="url(#cpPL)"/>
-          <circle id="pPupilR" cx="233" cy="175" r="8" fill="#1A1A1A" clip-path="url(#cpPR)"/>
+          <g class="login-olho">
+            <circle cx="163" cy="175" r="14" fill="white"/>
+            <circle id="pPupilL" cx="163" cy="175" r="8" fill="#1A1A1A" clip-path="url(#cpPL)"/>
+          </g>
+          <g class="login-olho">
+            <circle cx="233" cy="175" r="14" fill="white"/>
+            <circle id="pPupilR" cx="233" cy="175" r="8" fill="#1A1A1A" clip-path="url(#cpPR)"/>
+          </g>
           <!-- Sad brows -->
           <path id="pBrowL"
                 d="M 149,156 Q 163,148 177,153"
@@ -160,11 +166,14 @@
         <g id="gBlack">
           <rect x="258" y="210" width="120" height="270" rx="10" fill="#1E1E1E"/>
           <!-- Eye whites -->
-          <circle cx="302" cy="270" r="12" fill="white"/>
-          <circle cx="350" cy="270" r="12" fill="white"/>
-          <!-- Pupils -->
-          <circle id="bPupilL" cx="302" cy="270" r="6.5" fill="#1E1E1E" clip-path="url(#cpBL)"/>
-          <circle id="bPupilR" cx="350" cy="270" r="6.5" fill="#1E1E1E" clip-path="url(#cpBR)"/>
+          <g class="login-olho">
+            <circle cx="302" cy="270" r="12" fill="white"/>
+            <circle id="bPupilL" cx="302" cy="270" r="6.5" fill="#1E1E1E" clip-path="url(#cpBL)"/>
+          </g>
+          <g class="login-olho">
+            <circle cx="350" cy="270" r="12" fill="white"/>
+            <circle id="bPupilR" cx="350" cy="270" r="6.5" fill="#1E1E1E" clip-path="url(#cpBR)"/>
+          </g>
           <!-- Half-lids (password state) -->
           <rect id="bLidL" x="290" y="258" width="24" height="0" rx="4" fill="#1E1E1E"/>
           <rect id="bLidR" x="338" y="258" width="24" height="0" rx="4" fill="#1E1E1E"/>
@@ -188,8 +197,10 @@
         <g id="gYellow">
           <rect x="355" y="270" width="110" height="210" rx="55" fill="#F5C518"/>
           <!-- Single eye -->
-          <circle cx="400" cy="318" r="12" fill="white"/>
-          <circle id="yPupil" cx="400" cy="318" r="6" fill="#1A1A1A" clip-path="url(#cpY)"/>
+          <g class="login-olho">
+            <circle cx="400" cy="318" r="12" fill="white"/>
+            <circle id="yPupil" cx="400" cy="318" r="6" fill="#1A1A1A" clip-path="url(#cpY)"/>
+          </g>
           <!-- Beak (two halves) -->
           <rect id="beakU"  x="454" y="328" width="40" height="11" rx="5.5" fill="#F5C518"/>
           <rect id="beakLo" x="454" y="340" width="40" height="11" rx="5.5" fill="#F5C518"/>
@@ -1338,7 +1349,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=20261207-09"></script>
+<script src="app.js?v=20261207-10"></script>
 
 </body>
 </html>

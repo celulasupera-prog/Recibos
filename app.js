@@ -311,22 +311,19 @@ function iniciarAnimacaoLogin() {
   const tela = document.getElementById('pg-login');
   const svg = document.getElementById('login-scene-svg');
   if (!svg || typeof svg.createSVGPoint !== 'function') return;
+
   const reduzirMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
   const senha = document.getElementById('login-senha');
   const email = document.getElementById('login-email');
   const pupilas = [...svg.querySelectorAll('circle[id*="Pupil"]')].map(el => ({
-    el, x: Number(el.getAttribute('cx')), y: Number(el.getAttribute('cy'))
+    el, x: Number(el.getAttribute('cx')), y: Number(el.getAttribute('cy')), dx: 0, dy: 0
   }));
-
-  function olhar(ponto) {
-    for (const { el, x, y } of pupilas) {
-      const dx = ponto ? ponto.x - x : 0;
-      const dy = ponto ? ponto.y - y : 0;
-      const escala = Math.min(1, 4 / (Math.hypot(dx, dy) || 1));
-      el.setAttribute('cx', x + dx * escala);
-      el.setAttribute('cy', y + dy * escala);
-    }
-  }
+  const personagens = ['gOrange', 'gPurple', 'gBlack', 'gYellow'].map((id, i) => ({
+    el: document.getElementById(id), intensidade: [.8, 1, .65, .85][i], inclinacao: 0, altura: 0
+  }));
+  let ponteiro = null;
+  let quadro = null;
+  let anterior = 0;
 
   function pontoNaCena(x, y) {
     const matriz = svg.getScreenCTM();
@@ -337,22 +334,81 @@ function iniciarAnimacaoLogin() {
     return ponto.matrixTransform(matriz.inverse());
   }
 
+  function olharCampo(campo) {
+    const box = campo.getBoundingClientRect();
+    const progresso = Math.min(campo.value.length, 32) / 32;
+    return pontoNaCena(box.left + box.width * (.12 + .65 * progresso), box.top + box.height / 2);
+  }
+
+  function animar(agora) {
+    const dt = anterior ? Math.min(agora - anterior, 50) : 16;
+    anterior = agora;
+    const ajuste = 1 - Math.exp(-dt / 100);
+    const emSenha = document.activeElement === senha;
+    const senhaOculta = emSenha && senha.type === 'password';
+    const digitando = document.activeElement === email;
+    const repouso = { x: 285 + Math.sin(agora / 1200) * 122, y: 210 + Math.sin(agora / 1750) * 76 };
+    const olhar = senhaOculta ? { x: -100, y: 90 }
+      : emSenha ? olharCampo(senha)
+      : digitando ? olharCampo(email)
+      : ponteiro ?? repouso;
+    const alvo = olhar ?? repouso;
+
+    for (const p of pupilas) {
+      const dx = alvo.x - p.x;
+      const dy = alvo.y - p.y;
+      const escala = Math.min(1, 7 / (Math.hypot(dx, dy) || 1));
+      p.dx += (dx * escala - p.dx) * ajuste;
+      p.dy += (dy * escala - p.dy) * ajuste;
+      p.el.setAttribute('cx', p.x + p.dx);
+      p.el.setAttribute('cy', p.y + p.dy);
+    }
+
+    const giro = Math.max(-5, Math.min(5, (alvo.x - 280) / 56));
+    const salto = senhaOculta ? -3 : digitando ? -9 : 0;
+    for (const p of personagens) {
+      p.inclinacao += (giro * p.intensidade - p.inclinacao) * ajuste;
+      p.altura += (salto * p.intensidade - p.altura) * ajuste;
+      p.el.style.transform = `translateY(${p.altura}px) rotate(${p.inclinacao}deg)`;
+    }
+
+    quadro = requestAnimationFrame(animar);
+  }
+
+  function atualizarAnimacao() {
+    const ativa = !reduzirMovimento.matches && !document.hidden && tela.style.display !== 'none';
+    if (ativa && quadro === null) {
+      anterior = 0;
+      quadro = requestAnimationFrame(animar);
+    } else if (!ativa && quadro !== null) {
+      cancelAnimationFrame(quadro);
+      quadro = null;
+      ponteiro = null;
+      for (const p of pupilas) {
+        p.dx = 0;
+        p.dy = 0;
+        p.el.setAttribute('cx', p.x);
+        p.el.setAttribute('cy', p.y);
+      }
+      for (const p of personagens) {
+        p.inclinacao = 0;
+        p.altura = 0;
+        p.el.style.removeProperty('transform');
+      }
+    }
+  }
+
   tela.addEventListener('pointermove', event => {
-    if (reduzirMovimento.matches || event.pointerType !== 'mouse' || document.activeElement === senha) return;
-    olhar(pontoNaCena(event.clientX, event.clientY));
+    if (!reduzirMovimento.matches && event.pointerType === 'mouse') {
+      ponteiro = pontoNaCena(event.clientX, event.clientY);
+    }
   });
-  tela.addEventListener('pointerleave', () => {
-    if (document.activeElement !== senha) olhar(null);
-  });
-  email.addEventListener('focus', () => {
-    if (reduzirMovimento.matches) return;
-    const campo = email.getBoundingClientRect();
-    olhar(pontoNaCena(campo.left, campo.top + campo.height / 2));
-  });
-  senha.addEventListener('focus', () => {
-    if (!reduzirMovimento.matches) olhar({ x: 90, y: 420 });
-  });
-  senha.addEventListener('blur', () => olhar(null));
+  tela.addEventListener('pointerleave', () => { ponteiro = null; });
+  reduzirMovimento.addEventListener('change', atualizarAnimacao);
+  document.addEventListener('visibilitychange', atualizarAnimacao);
+  const visibilidadeLogin = new MutationObserver(atualizarAnimacao);
+  visibilidadeLogin.observe(tela, { attributeFilter: ['style'] });
+  atualizarAnimacao();
 }
 
 function alternarSenhaLogin() {

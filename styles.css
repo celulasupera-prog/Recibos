@@ -872,7 +872,26 @@ body{font-family:'Lato',sans-serif;background:var(--bg);color:var(--ink);min-hei
   background:#e8e8e8;
 }
 #login-scene-svg{display:block;width:min(100%,620px);height:auto;max-height:83vh;overflow:visible;}
-#login-scene-svg circle[id*="Pupil"]{transition:cx .12s ease,cy .12s ease;}
+#login-scene-svg > g{
+  transform-box:fill-box;transform-origin:center bottom;
+  animation:login-respirar var(--respirar,4.4s) ease-in-out infinite;
+}
+#login-scene-svg .login-olho{
+  transform-box:fill-box;transform-origin:center;
+  animation:login-piscar var(--piscar,5s) ease-in-out infinite;
+}
+#login-scene-svg #gOrange{--respirar:4.6s;--piscar:5.8s;animation-delay:-1s;}
+#login-scene-svg #gPurple{--respirar:4.3s;--piscar:4.8s;animation-delay:-2s;}
+#login-scene-svg #gBlack{--respirar:5.2s;--piscar:5.6s;animation-delay:-.4s;}
+#login-scene-svg #gYellow{--respirar:3.8s;--piscar:5.1s;animation-delay:-2.5s;}
+@keyframes login-respirar{
+  0%,100%{scale:1 1;}
+  50%{scale:1.014 1.045;}
+}
+@keyframes login-piscar{
+  0%,44%,48%,100%{scale:1 1;}
+  46%{scale:1 .08;}
+}
 .login-panel{
   flex:1;min-width:0;display:grid;place-items:center;
   padding:clamp(1.5rem,5vw,5rem) clamp(1.5rem,4vw,4rem);
@@ -923,7 +942,7 @@ body{font-family:'Lato',sans-serif;background:var(--bg);color:var(--ink);min-hei
   .login-sub{margin-bottom:1.4rem;}
 }
 @media (prefers-reduced-motion:reduce){
-  #login-scene-svg circle[id*="Pupil"]{transition:none;}
+  #login-scene-svg > g,#login-scene-svg .login-olho{animation:none;}
 }
 
 /* EMPRESAS PAGE */
