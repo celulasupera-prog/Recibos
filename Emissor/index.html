@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emissor de Recibos</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inconsolata:wght@400;500;600&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/pt.js"></script>
+<link rel="stylesheet" href="styles.css?v=20261207-10">
+
+<link rel="stylesheet" href="adiantamentos.css?v=1">
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-3.3 0-6 2.2-6 5v1h12v-1c0-2.8-2.7-5-6-5z" fill="currentColor"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24"><path d="M4 20h16v-2h-1V4H5v14H4zm4-2H7v-2h1zm0-4H7v-2h1zm0-4H7V8h1zm4 8h-2v-2h2zm0-4h-2v-2h2zm0-4h-2V8h2zm4 8h-2v-2h2zm0-4h-2v-2h2zm0-4h-2V8h2z" fill="currentColor"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h3v18H4V4h3zm11 8H6v10h12z" fill="currentColor"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="m21 13-.1-2-2-.7a6.9 6.9 0 0 0-.6-1.5l1.1-1.8-1.4-1.4-1.8 1.1a6.9 6.9 0 0 0-1.5-.6L13 3h-2l-.7 2.1a6.9 6.9 0 0 0-1.5.6L7 4.6 5.6 6l1.1 1.8a6.9 6.9 0 0 0-.6 1.5L4 10v2l2.1.7a6.9 6.9 0 0 0 .6 1.5L5.6 16l1.4 1.4 1.8-1.1a6.9 6.9 0 0 0 1.5.6L11 19h2l.7-2.1a6.9 6.9 0 0 0 1.5-.6l1.8 1.1 1.4-1.4-1.1-1.8a6.9 6.9 0 0 0 .6-1.5L21 13zm-9-4a3 3 0 1 1 0 6 3 3 0 0 1 0-6z" fill="currentColor"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5.2 3.3 9.8 8 11 4.7-1.2 8-5.8 8-11V5z" fill="currentColor"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 3H4v18h6v-2H6V5h4zm1 4v3h7.2l-2.6-2.6L17 6l5 5-5 5-1.4-1.4 2.6-2.6H11v3H9V7z" fill="currentColor"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m13.5 5-7 7 7 7 1.4-1.4L10.3 13H20v-2h-9.7l4.6-4.6z" fill="currentColor"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M17 9V7a5 5 0 0 0-10 0v2H5v12h14V9zm-8 0V7a3 3 0 1 1 6 0v2z" fill="currentColor"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h12l4 4v14H3V3zm2 2v14h10v-6H7V5zm8 0H9v4h6z" fill="currentColor"/></symbol>
+  <symbol id="i-clear" viewBox="0 0 24 24"><path d="m18.3 5.7-12.6 12.6-1.4-1.4L16.9 4.3zM19 19H8v-2h11z" fill="currentColor"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M11 4h2v8h3l-4 4-4-4h3zm-6 12h14v4H5z" fill="currentColor"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M3 17.2V21h3.8L18.4 9.4l-3.8-3.8L3 17.2zm17.7-10.4c.4-.4.4-1 0-1.4L18.6 3.3c-.4-.4-1-.4-1.4 0L15.3 5.2l3.8 3.8 1.6-1.6z" fill="currentColor"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zm1 6h2v9h-2V9zm4 0h2v9h-2V9zM6 9h2v9H6V9z" fill="currentColor"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.8 12 3l9 7.8"></path><path d="M5 10v10h5v-6h4v6h5V10"></path></symbol>
+</svg>
+
+<header class="app-header">
+  <button class="app-logo" type="button" onclick="showMain()" title="Ir para Emissão de Recibos">
+    Recibos
+    <img src="assets/jaguar-wordmark.svg" alt="Jaguar">
+  </button>
+  <div style="display:flex;align-items:center;gap:1rem">
+    <div class="user-badge" id="user-badge" style="display:none"><svg class="ico"><use href="#i-user"/></svg> <b id="user-email-badge"></b></div>
+    <div class="hbtns">
+  <button class="hbtn ghost" onclick="showMain()" id="btn-recibo" style="display:none">
+    <svg class="ico"><use href="#i-home"/></svg> Início
+  </button>
+
+  <button class="hbtn ghost" onclick="showHist()">Histórico</button>
+  <button class="hbtn ghost" type="button" id="btn-adiantamentos" hidden>Adiantamentos em lote</button>
+
+  <button class="hbtn solid" onclick="novoRecibo()">
+    <svg class="ico"><use href="#i-plus"/></svg> Novo
+  </button>
+
+  <div class="header-menu-wrap" id="header-menu-wrap" style="display:none">
+  <button class="hbtn ghost header-menu-trigger" type="button" onclick="toggleHeaderMenu(event)" title="Configurações">
+    <svg class="ico"><use href="#i-gear"/></svg>
+  </button>
+  
+  <div class="header-menu" id="header-menu">
+    <button type="button" class="header-menu-item" id="btn-tour-recibos" onclick="iniciarTourRecibos()">
+      Tour do sistema
+    </button>
+    <button class="header-menu-item" onclick="showEmpresas(); closeHeaderMenu()" id="btn-empresas" style="display:none">
+      <svg class="ico"><use href="#i-building"/></svg> Empresas
+    </button>
+
+    <button class="header-menu-item" onclick="showFeriados(); closeHeaderMenu()">
+      <svg class="ico"><use href="#i-calendar"/></svg> Feriados
+    </button>
+
+      <button class="header-menu-item" onclick="showConfig(); closeHeaderMenu()" id="btn-formulas" style="display:none">
+        <svg class="ico"><use href="#i-gear"/></svg> Fórmulas
+      </button>
+
+      <button class="header-menu-item admin" onclick="showAdmin(); closeHeaderMenu()" id="btn-admin" style="display:none">
+        <svg class="ico"><use href="#i-shield"/></svg> Admin
+      </button>
+
+      <button class="header-menu-item" onclick="showSenhaTab(); closeHeaderMenu()" id="btn-change-pass" style="display:none">
+        <svg class="ico"><use href="#i-lock"/></svg> Alterar Senha
+      </button>
+    </div>
+  </div>
+
+  <button class="hbtn ghost" onclick="fazerLogout()" id="btn-logout" style="display:none">
+    <svg class="ico"><use href="#i-logout"/></svg> Sair
+  </button>
+</div>
+</header>
+
+<!-- LOGIN -->
+<div id="pg-login">
+  <div class="login-scene" aria-hidden="true">
+    <svg id="login-scene-svg" focusable="false" viewBox="0 0 560 480"
+           xmlns="http://www.w3.org/2000/svg" overflow="visible">
+
+        <defs>
+          <!-- Clip pupils inside eye-whites -->
+          <clipPath id="cpPL"><circle cx="163" cy="175" r="14"/></clipPath>
+          <clipPath id="cpPR"><circle cx="233" cy="175" r="14"/></clipPath>
+          <clipPath id="cpBL"><circle cx="302" cy="270" r="12"/></clipPath>
+          <clipPath id="cpBR"><circle cx="350" cy="270" r="12"/></clipPath>
+          <clipPath id="cpY" ><circle cx="400" cy="318" r="10"/></clipPath>
+          <clipPath id="cpOL"><circle cx="80"  cy="358" r="9"/></clipPath>
+          <clipPath id="cpOR"><circle cx="130" cy="358" r="9"/></clipPath>
+        </defs>
+
+        <g id="gOrange">
+          <!-- Semicircle body: arc from (-50,480) to (270,480) -->
+          <path d="M -50,480 A160,160 0 0,1 270,480 Z" fill="#F4782A"/>
+          <!-- Left eye white -->
+          <g class="login-olho">
+            <circle cx="80"  cy="358" r="11" fill="white"/>
+            <circle id="oPupilL" cx="80"  cy="358" r="6" fill="#1A1A1A" clip-path="url(#cpOL)"/>
+          </g>
+          <!-- Right eye white -->
+          <g class="login-olho">
+            <circle cx="130" cy="358" r="11" fill="white"/>
+            <circle id="oPupilR" cx="130" cy="358" r="6" fill="#1A1A1A" clip-path="url(#cpOR)"/>
+          </g>
+          <!-- Happy mouth -->
+          <path id="oMouth"
+                d="M 65,385 Q 105,408 145,385"
+                stroke="#1A1A1A" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+          <!-- Sad brows (hidden by default) -->
+          <path id="oBrowL"
+                d="M 68,344 Q 80,337 92,341"
+                stroke="#1A1A1A" stroke-width="3" fill="none" stroke-linecap="round" opacity="0"/>
+          <path id="oBrowR"
+                d="M 118,341 Q 130,337 142,344"
+                stroke="#1A1A1A" stroke-width="3" fill="none" stroke-linecap="round" opacity="0"/>
+        </g>
+
+        <!-- ════════════════════════════════════════
+             PURPLE BLOCK  (tallest, left-center)
+             x=130 y=100 w=155 h=380  → top visible above orange
+        ═════════════════════════════════════════ -->
+        <g id="gPurple">
+          <rect x="130" y="100" width="155" height="380" rx="14" fill="#6B4EFF"/>
+          <!-- Eye whites -->
+          <g class="login-olho">
+            <circle cx="163" cy="175" r="14" fill="white"/>
+            <circle id="pPupilL" cx="163" cy="175" r="8" fill="#1A1A1A" clip-path="url(#cpPL)"/>
+          </g>
+          <g class="login-olho">
+            <circle cx="233" cy="175" r="14" fill="white"/>
+            <circle id="pPupilR" cx="233" cy="175" r="8" fill="#1A1A1A" clip-path="url(#cpPR)"/>
+          </g>
+          <!-- Sad brows -->
+          <path id="pBrowL"
+                d="M 149,156 Q 163,148 177,153"
+                stroke="#1A1A1A" stroke-width="3.5" fill="none" stroke-linecap="round" opacity="0"/>
+          <path id="pBrowR"
+                d="M 219,153 Q 233,148 247,156"
+                stroke="#1A1A1A" stroke-width="3.5" fill="none" stroke-linecap="round" opacity="0"/>
+          <!-- Sad mouth -->
+          <path id="pMouthSad"
+                d="M 163,215 Q 198,202 233,215"
+                stroke="#1A1A1A" stroke-width="3" fill="none" stroke-linecap="round" opacity="0"/>
+        </g>
+
+        <!-- ════════════════════════════════════════
+             BLACK BLOCK  (medium, center)
+             x=258 y=210 w=120 h=270
+        ═════════════════════════════════════════ -->
+        <g id="gBlack">
+          <rect x="258" y="210" width="120" height="270" rx="10" fill="#1E1E1E"/>
+          <!-- Eye whites -->
+          <g class="login-olho">
+            <circle cx="302" cy="270" r="12" fill="white"/>
+            <circle id="bPupilL" cx="302" cy="270" r="6.5" fill="#1E1E1E" clip-path="url(#cpBL)"/>
+          </g>
+          <g class="login-olho">
+            <circle cx="350" cy="270" r="12" fill="white"/>
+            <circle id="bPupilR" cx="350" cy="270" r="6.5" fill="#1E1E1E" clip-path="url(#cpBR)"/>
+          </g>
+          <!-- Half-lids (password state) -->
+          <rect id="bLidL" x="290" y="258" width="24" height="0" rx="4" fill="#1E1E1E"/>
+          <rect id="bLidR" x="338" y="258" width="24" height="0" rx="4" fill="#1E1E1E"/>
+          <!-- Sad brows -->
+          <path id="bBrowL"
+                d="M 291,254 Q 302,246 313,250"
+                stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0"/>
+          <path id="bBrowR"
+                d="M 339,250 Q 350,246 361,254"
+                stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0"/>
+          <!-- Sad mouth -->
+          <path id="bMouthSad"
+                d="M 302,298 Q 326,287 350,298"
+                stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0"/>
+        </g>
+
+        <!-- ════════════════════════════════════════
+             YELLOW DUCK  (shortest, right, fully visible)
+             x=355 y=270 w=110 h=210 rx=55
+        ═════════════════════════════════════════ -->
+        <g id="gYellow">
+          <rect x="355" y="270" width="110" height="210" rx="55" fill="#F5C518"/>
+          <!-- Single eye -->
+          <g class="login-olho">
+            <circle cx="400" cy="318" r="12" fill="white"/>
+            <circle id="yPupil" cx="400" cy="318" r="6" fill="#1A1A1A" clip-path="url(#cpY)"/>
+          </g>
+          <!-- Beak (two halves) -->
+          <rect id="beakU"  x="454" y="328" width="40" height="11" rx="5.5" fill="#F5C518"/>
+          <rect id="beakLo" x="454" y="340" width="40" height="11" rx="5.5" fill="#F5C518"/>
+          <line x1="456" y1="340" x2="492" y2="340" stroke="#1A1A1A" stroke-width="2"/>
+          <!-- Sad brow -->
+          <path id="yBrow"
+                d="M 391,303 Q 400,297 409,301"
+                stroke="#1A1A1A" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0"/>
+          <!-- Sad mouth -->
+          <path id="yMouth"
+                d="M 388,350 Q 394,343 400,347 Q 406,351 412,344"
+                stroke="#1A1A1A" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0"/>
+        </g>
+
+      </svg>
+  </div>
+  <div class="login-panel">
+    <div class="login-box">
+      <div class="login-brand"><span>Recibos</span> <strong>Jaguar</strong></div>
+      <h1 class="login-title">Bem-vindo de volta!</h1>
+      <p class="login-sub">Entre para acessar seus recibos.</p>
+
+      <form id="login-form" onsubmit="event.preventDefault(); fazerLogin()">
+        <div class="login-field">
+          <label for="login-email">E-mail</label>
+          <input type="email" id="login-email" name="username" placeholder="seu@email.com"
+                 autocomplete="username" spellcheck="false" required>
+        </div>
+        <div class="login-field">
+          <label for="login-senha">Senha</label>
+          <div class="login-password-wrap">
+            <input type="password" id="login-senha" name="password" autocomplete="current-password" required>
+            <button type="button" id="login-mostrar-senha" class="login-eye" aria-label="Mostrar senha"
+                    aria-controls="login-senha" onclick="alternarSenhaLogin()">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"
+                   stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/>
+                <circle cx="12" cy="12" r="2.7"/>
+                <path class="login-eye-slash" d="M4 4l16 16"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <label class="login-remember">
+          <input type="checkbox" id="login-remember">
+          Lembrar meu acesso
+        </label>
+        <div class="login-err" id="login-err" role="alert" hidden></div>
+        <button class="btn-login" id="login-submit" type="submit">Entrar</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- EMPRESAS PAGE -->
+<div id="pg-empresas">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+    <div style="font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:800"><svg class="ico"><use href="#i-building"/></svg> Minhas Empresas</div>
+    <div style="display:flex;gap:.5rem;align-itens:center;">
+      <button class="hbtn solid" onclick="showAddEmpresa()"><svg class="ico"><use href="#i-plus"/></svg> Nova Empresa</button>
+      <button class="hbtn solid" onclick="showMain_config()"><svg class="ico"><use href="#i-back"/></svg> Voltar</button>
+    </div>
+  </div>
+  <div id="empresas-list"></div>
+  <div id="emp-verbas-config-modal" class="emp-verbas-modal" style="display:none;" onclick="if(event.target===this)fecharConfigVerbas()">
+    <div id="emp-verbas-config" class="card emp-verbas-modal-card" onclick="event.stopPropagation()">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem;margin-bottom:.5rem">
+        <div>
+          <div style="font-family:'Syne';font-weight:700">Configurar verbas padrão</div>
+          <div id="emp-verbas-empresa-nome" style="font-size:.78rem;color:var(--ink2);margin-top:.2rem"></div>
+        </div>
+        <button class="emp-modal-close-btn" title="Fechar" onclick="fecharConfigVerbas()">✕</button>
+      </div>
+      <div id="emp-verbas-list"></div>
+      <button class="abtn outline" onclick="addVerbaPadrao()">+ Adicionar verba</button>
+      <div style="display:flex;gap:.5rem;margin-top:.75rem">
+        <button id="btnSalvarVerba" class="abtn primary" type="button">Salvar</button>
+        <button id="btnCancelarVerba" class="abtn outline" type="button">Cancelar</button>
+      </div>
+    </div>
+  </div>
+  <div id="emp-verba-selector-modal" class="emp-verbas-modal" style="display:none;" onclick="if(event.target===this)closeVerbaSelectorModal()">
+    <div class="card emp-verba-selector-card" onclick="event.stopPropagation()">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin-bottom:.75rem">
+        <div style="font-family:'Syne';font-weight:700">Selecionar verbas padrão</div>
+        <button class="emp-modal-close-btn" title="Fechar" onclick="closeVerbaSelectorModal()">✕</button>
+      </div>
+      <div id="emp-verba-selector-list" class="emp-verba-selector-list"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:.75rem">
+        <button class="abtn primary" onclick="closeVerbaSelectorModal()">Concluir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Form add empresa -->
+  <div id="add-empresa-modal" class="emp-verbas-modal" style="display:none;" onclick="if(event.target===this)closeEmpresaModal()">
+    <div id="add-empresa-form" class="card emp-verbas-modal-card" style="max-width:760px;padding:1.25rem;" onclick="event.stopPropagation()">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem">
+        <div style="font-family:'Syne',sans-serif;font-size:.85rem;font-weight:700">Empresa</div>
+        <button class="emp-modal-close-btn" title="Fechar" onclick="closeEmpresaModal()">✕</button>
+      </div>
+      <div class="fg fg2" style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem">
+        <div class="field" style="grid-column:span 2">
+          <label>Razão Social *</label>
+          <input type="text" id="new-emp-nome" placeholder="Ex: JAGUAR CONTABILIDADE LTDA" onblur="this.value = toUpperCaseWords(this.value)">
+        </div>
+        <div class="field" id="new-emp-user-wrap" style="grid-column:span 2;display:none">
+          <label>Usuário responsável *</label>
+          <select id="new-emp-user"></select>
+        </div>
+        <div class="field">
+          <label>CNPJ</label>
+          <input type="text" id="new-emp-cnpj" oninput="this.value = formatCNPJ(this.value)" placeholder="00.000.000/0001-00">
+        </div>
+        <div class="field">
+          <label>Cidade</label>
+          <input type="text" id="new-emp-cidade" list="cidades-sugestoes" placeholder="Ex: Jaguariaíva - PR">
+          <datalist id="cidades-sugestoes"></datalist>
+        </div>
+      </div>
+      <div style="display:flex;gap:.5rem;margin-top:.75rem">
+        <button class="abtn primary" onclick="salvarEmpresa()">Salvar</button>
+        <button class="abtn outline" onclick="closeEmpresaModal()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+  
+<!-- ADMIN PAGE -->
+<div id="pg-admin" style="display:none;padding:1.5rem;max-width:1100px;margin:0 auto;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+    <div style="font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:800"><svg class="ico"><use href="#i-shield"/></svg> Painel Admin</div>
+    <button class="hbtn solid" onclick="showMain()"><svg class="ico"><use href="#i-back"/></svg> Voltar</button>
+  </div>
+
+  <!-- filtros -->
+  <div style="display:flex;gap:.75rem;margin-bottom:1rem;flex-wrap:wrap;">
+    <div class="field" style="flex:1;min-width:200px">
+      <label>Filtrar por usuário</label>
+      <select id="admin-filter-user" onchange="adminFiltrar()">
+        <option value="">Todos os usuários</option>
+      </select>
+    </div>
+    <div class="field" style="flex:1;min-width:200px">
+      <label>Filtrar por empresa</label>
+      <select id="admin-filter-emp" onchange="adminFiltrar()">
+        <option value="">Todas as empresas</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="admin-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.25rem;"></div>
+  <div class="hist-grid" id="admin-hist-grid"></div>
+</div>
+
+<!-- MAIN -->
+<div id="pg-main">
+<div class="workspace">
+
+<!-- ── FORM ── -->
+<div class="form-side" id="form-side">
+<input type="hidden" id="f-cidade">
+
+  <!-- EMPRESA -->
+  <div class="form-section section-empresa">
+    <div class="sec-title">
+  <div class="sec-title-left">
+    <span class="sec-icon">
+      <svg class="ico"><use href="#i-building"/></svg>
+    </span>
+    <span class="sec-title-text">Empresa Pagadora</span>
+  </div>
+  <button type="button" class="sec-collapse-btn" onclick="toggleSection(this)">
+    Recolher
+  </button>
+</div>
+    <div class="card fg">
+      <div class="fg fg2">
+        <div class="field" style="grid-column:span 2">
+          <label>Selecionar Empresa</label>
+          <select id="f-emp-select" onchange="selecionarEmpresa(this.value)">
+            <option value="">— Selecione ou preencha abaixo —</option>
+          </select>
+        </div>
+        <div class="field" style="grid-column:span 2">
+          <label>Razão Social *</label>
+          <input type="text" id="f-emp" placeholder="Ex: JAGUAR CONTABILIDADE LTDA" oninput="calc()" onblur="this.value = toUpperCaseWords(this.value); calc()">
+        </div>
+        <div class="field" style="grid-column:span 2">
+          <label>CNPJ</label>
+          <input type="text" id="f-cnpj" oninput="this.value = formatCNPJ(this.value); calc()" placeholder="00.000.000/0001-00">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FUNCIONÁRIO -->
+  <div class="form-section section-funcionario">
+    <div class="sec-title">
+  <div class="sec-title-left">
+    <span class="sec-icon">
+      <svg class="ico"><use href="#i-user"/></svg>
+    </span>
+    <span class="sec-title-text">Funcionário</span>
+  </div>
+  <button type="button" class="sec-collapse-btn" onclick="toggleSection(this)">
+    Recolher
+  </button>
+</div>
+    <div class="card fg">
+      <div class="fg fg2">
+        <div class="field" style="grid-column:span 2">
+          <label>Nome Completo *</label>
+          <input type="text" id="f-func" placeholder="Ex: João da Silva" oninput="calc()" onblur="this.value = toTitleCaseWords(this.value); calc()">
+        </div>
+        <div class="field">
+          <label>Cargo / Função</label>
+          <input type="text" id="f-cargo" placeholder="Contador" oninput="calc()" onblur="this.value = toTitleCaseWords(this.value); calc()">
+        </div>
+        <div class="field">
+          <label>Data Admissão</label>
+          <input type="date" id="f-admissao" oninput="calc()">
+        </div>
+        <div class="field">
+          <label>Tipo</label>
+          <select id="f-tipo" onchange="calc()">
+            <option>Mensalista</option>
+            <option>Horista</option>
+            <option>Diarista</option>
+          </select>
+        </div>
+      </div>
+      <div class="fg fg3 dados-recibo-mensal" id="dados-recibo-mensal">
+        <div class="field">
+          <label for="f-rec-codigo">Código do funcionário</label>
+          <input type="text" id="f-rec-codigo" maxlength="12" oninput="calc()">
+        </div>
+        <div class="field">
+          <label for="f-rec-cbo">CBO</label>
+          <input type="text" id="f-rec-cbo" maxlength="12" oninput="calc()">
+        </div>
+        <div class="field">
+          <label for="f-rec-departamento">Departamento</label>
+          <input type="text" id="f-rec-departamento" maxlength="20" oninput="calc()">
+        </div>
+        <div class="field">
+          <label for="f-rec-filial">Filial</label>
+          <input type="text" id="f-rec-filial" maxlength="12" oninput="calc()">
+        </div>
+        <div class="field" style="grid-column:span 2">
+          <label for="f-rec-centro-custo">Centro de custo</label>
+          <input type="text" id="f-rec-centro-custo" maxlength="60" oninput="calc()">
+        </div>
+      </div>
+    </div>
+  </div>
+
+<!-- COMPETÊNCIA -->
+<div class="form-section section-competencia">
+  <div class="sec-title">
+    <div class="sec-title-left">
+      <span class="sec-icon">
+        <svg class="ico"><use href="#i-calendar"/></svg>
+      </span>
+      <span class="sec-title-text">Competência</span>
+    </div>
+    <button type="button" class="sec-collapse-btn" onclick="toggleSection(this)">
+      Recolher
+    </button>
+  </div>
+
+  <div class="card fg fg2">
+    <div class="field">
+      <label>Mês / Ano</label>
+      <input type="month" id="f-comp" oninput="applyAutoDiasHE();calc()">
+      <div class="field-hint">Por padrão, considera o mês inteiro da competência.</div>
+    </div>
+
+    <div class="field">
+      <label>Tipo de Folha</label>
+      <select id="f-folha" onchange="applyTipoFolha()">
+        <option>Folha Mensal</option>
+        <option>Pro Labore</option>
+        <option>Adiantamento</option>
+        <option>13º Salário</option>
+        <option>Férias</option>
+        <option>Rescisão</option>
+      </select>
+    </div>
+
+    <div class="fg fg2 dados-decimo" id="dados-decimo" hidden>
+      <div class="field dados-decimo-linha">
+        <label class="decimo-check" for="f-decimo-primeira">
+          <input type="checkbox" id="f-decimo-primeira" onchange="calc()">
+          Adiantamento
+        </label>
+        <div class="field-hint" id="decimo-modo"></div>
+      </div>
+      <div id="decimo-metade-campo" hidden>
+        <label class="decimo-check" for="f-decimo-metade" style="display:flex;align-items:center;gap:.5rem;font-size:.85rem;">
+          <input type="checkbox" id="f-decimo-metade" checked onchange="calc()">
+          Calcular 50%
+        </label>
+        <div class="field-hint">Desmarque para calcular 100% do valor proporcional.</div>
+      </div>
+      <div class="field">
+        <label for="f-decimo-inicio">Data de início</label>
+        <input type="date" id="f-decimo-inicio" oninput="calc()">
+      </div>
+      <div class="field">
+        <label for="f-decimo-avos">Avos do 13º</label>
+        <input type="number" id="f-decimo-avos" min="0" max="12" step="1" placeholder="1 a 12"
+               aria-describedby="decimo-avos-fonte" oninput="definirModoAvosDecimo(true)">
+        <div class="field-hint" id="decimo-avos-fonte"></div>
+        <button type="button" class="hcbtn" id="decimo-avos-auto" hidden onclick="definirModoAvosDecimo(false)">
+          Voltar ao cálculo automático
+        </button>
+      </div>
+      <div class="field">
+        <label for="f-decimo-medias">Médias e adicionais (R$)</label>
+        <input type="number" id="f-decimo-medias" min="0" step="0.01" placeholder="0,00" oninput="calc()">
+        <div class="field-hint">Informe o valor mensal apurado para compor a remuneração do 13º.</div>
+      </div>
+      <div class="field" id="decimo-integral-campos">
+        <label for="f-decimo-adiantamento">Adiantamento já pago (R$)</label>
+        <input type="number" id="f-decimo-adiantamento" min="0" step="0.01" placeholder="0,00 se não houve" oninput="calc()">
+      </div>
+      <p class="field-hint dados-decimo-linha" id="decimo-status" role="status"></p>
+    </div>
+
+    <div class="field ocultar-no-decimo" style="grid-column:1/-1">
+      <label style="display:flex;align-items:center;gap:.45rem;text-transform:none;font-size:.8rem;letter-spacing:0;color:var(--ink)">
+        <input type="checkbox" id="f-periodo-parcial" onchange="togglePeriodoParcial()">
+        Funcionário iniciou no meio do mês (calcular por intervalo de dias)
+      </label>
+    </div>
+
+    <div class="fg fg2 ocultar-no-decimo" id="f-periodo-parcial-wrap" style="display:none;grid-column:1/-1">
+      <div class="field">
+        <label>Data início</label>
+        <input type="date" id="f-periodo-inicio" oninput="applyAutoDiasHE();calc()">
+      </div>
+
+      <div class="field">
+        <label>Data fim</label>
+        <input type="date" id="f-periodo-fim" oninput="applyAutoDiasHE();calc()">
+      </div>
+    </div>
+
+    <div class="fg fg2 ferias-extra-fields" id="ferias-extra-fields" style="display:none;grid-column:1/-1">
+      <div class="field" style="grid-column:1/-1">
+        <label>Período Aquisitivo</label>
+        <input type="text" id="f-ferias-aq-range" placeholder="Selecione o início do período aquisitivo" readonly>
+        <div class="field-hint">Ao selecionar o início, o fim será preenchido automaticamente.</div>
+
+        <input type="date" id="f-ferias-aq-ini" hidden>
+        <input type="date" id="f-ferias-aq-fim" hidden>
+      </div>
+
+    <div class="field" style="grid-column:1/-1">
+      <label>Período Concessivo</label>
+      <input type="text" id="f-ferias-concessivo-range" placeholder="Preenchido automaticamente" readonly>
+      <div class="field-hint">Período de 12 meses após o término do período aquisitivo.</div>
+    
+      <input type="date" id="f-ferias-concessivo-ini" hidden>
+      <input type="date" id="f-ferias-concessivo-fim" hidden>
+    </div>
+      
+      <div class="field" style="grid-column:1/-1">
+        <label>Período de Gozo das Férias</label>
+        <input type="text" id="f-ferias-range" placeholder="Selecione o período de férias" readonly>
+        <div class="field-hint">Selecione o início e o fim das férias.</div>
+
+        <input type="date" id="f-ferias-gozo-ini" hidden>
+        <input type="date" id="f-ferias-gozo-fim" hidden>
+      </div>
+
+      <div class="field" style="grid-column:1/-1">
+        <label class="ferias-check-label">
+          <input type="checkbox" id="f-ferias-tem-abono" onchange="toggleFeriasAbono()">
+          <span>Terá abono de férias</span>
+        </label>
+      </div>
+      
+      <div class="field ferias-abono-field" id="ferias-abono-range-wrap" style="display:none;grid-column:1/-1">
+        <label>Período de Abono</label>
+        <input type="text" id="f-ferias-abono-range" placeholder="Selecione o período de abono" readonly>
+        <div class="field-hint">O período de abono pode ter no máximo 10 dias e não pode cair dentro do gozo.</div>
+      
+        <input type="date" id="f-ferias-abono-ini" hidden>
+        <input type="date" id="f-ferias-abono-fim" hidden>
+      </div>
+      
+      <div class="field">
+        <label>Data do Aviso</label>
+        <input type="date" id="f-ferias-aviso" oninput="calc()">
+      </div>
+
+      <div class="field">
+        <label>Data do Recibo/Pagamento</label>
+        <input type="date" id="f-ferias-recibo" oninput="calc()">
+      </div>
+
+      <div class="field">
+        <label>Carteira Profissional</label>
+        <input type="text" id="f-ferias-carteira" placeholder="Ex: 00049665" oninput="calc()">
+      </div>
+
+      <div class="field">
+        <label>Série</label>
+        <input type="text" id="f-ferias-serie" placeholder="Ex: 00005" oninput="calc()">
+      </div>
+    </div>
+  </div>
+  <div class="fg fg2 rescisao-extra-fields" id="rescisao-extra-fields" style="display:none;grid-column:1/-1">
+  <div class="field">
+    <label>Tipo de Rescisão</label>
+    <select id="f-rescisao-tipo" onchange="calc()">
+      <option value="sem_justa_causa">Dispensa sem justa causa</option>
+      <option value="pedido_demissao">Pedido de demissão</option>
+      <option value="justa_causa">Dispensa por justa causa</option>
+      <option value="termino_contrato">Término de contrato</option>
+      <option value="acordo">Acordo entre empregado e empregador</option>
+    </select>
+  
+
+  <div class="field">
+    <label>Causa do Afastamento</label>
+    <input type="text" id="f-rescisao-causa" value="Despedida sem justa causa, pelo empregador" oninput="calc()">
+  </div>
+
+  <div class="field">
+    <label>Código de Afastamento</label>
+    <input type="text" id="f-rescisao-cod-afastamento" value="SJ2" oninput="calc()">
+  </div>
+
+  <div class="field">
+    <label>Data do Aviso Prévio</label>
+    <input type="date" id="f-rescisao-aviso-data" oninput="calc()">
+  </div>
+
+  <div class="field">
+    <label>Data de Afastamento</label>
+    <input type="date" id="f-rescisao-afastamento-data" oninput="calc()">
+  </div>
+
+  <div class="field">
+    <label>Data de Pagamento</label>
+    <input type="date" id="f-rescisao-pagamento-data" oninput="calc()">
+  </div>
+
+  <div class="field">
+    <label>Remuneração Mês Anterior</label>
+    <input type="text" id="f-rescisao-remuneracao-ant" inputmode="decimal" placeholder="R$ 0,00" onfocus="prepareCurrencyField(this)" oninput="calc()" onblur="formatCurrencyField(this);calc()">
+  </div>
+
+  <div class="field">
+    <label>PIS/PASEP</label>
+    <input type="text" id="f-rescisao-pis" placeholder="000.00000.00-0" oninput="calc()">
+  </div>
+
+  <div class="field">
+    <label>CPF</label>
+    <input type="text" id="f-rescisao-cpf" placeholder="000.000.000-00" oninput="calc()">
+  </div>
+
+  <div class="field">
+    <label>Data de Nascimento</label>
+    <input type="date" id="f-rescisao-nascimento" oninput="calc()">
+  </div>
+
+  <div class="field" style="grid-column:1/-1">
+    <label>Nome da Mãe</label>
+    <input type="text" id="f-rescisao-mae" placeholder="Nome da mãe do trabalhador" oninput="calc()" onblur="this.value = toTitleCaseWords(this.value); calc()">
+  </div>
+
+  <div class="field" style="grid-column:1/-1">
+    <label>Endereço do Trabalhador</label>
+    <input type="text" id="f-rescisao-endereco" placeholder="Rua, número, complemento" oninput="calc()">
+  </div>
+
+  <div class="field">
+    <label>Bairro</label>
+    <input type="text" id="f-rescisao-bairro" placeholder="Bairro" oninput="calc()">
+  </div>
+
+  <div class="field">
+    <label>Município</label>
+    <input type="text" id="f-rescisao-municipio" placeholder="Cidade" oninput="calc()">
+  </div>
+
+  <div class="field">
+    <label>UF</label>
+    <input type="text" id="f-rescisao-uf" placeholder="UF" maxlength="2" oninput="this.value = this.value.toUpperCase(); calc()">
+  </div>
+
+  <div class="field">
+    <label>CEP</label>
+    <input type="text" id="f-rescisao-cep" placeholder="00.000-000" oninput="calc()">
+  </div>
+
+  <div class="field">
+    <label>CTPS</label>
+    <input type="text" id="f-rescisao-ctps" placeholder="nº, série, UF" oninput="calc()">
+  </div>
+
+  <div class="field">
+    <label>Categoria do Trabalhador</label>
+    <input type="text" id="f-rescisao-categoria" value="01 - Empregado" oninput="calc()">
+  </div>
+
+  <div class="field">
+    <label>Pensão Alim. (%) TRCT</label>
+    <input type="number" id="f-rescisao-pensao-trct" value="0" min="0" step="0.01" oninput="calc()">
+  </div>
+
+  <div class="field">
+    <label>Pensão Alim. (%) FGTS</label>
+    <input type="number" id="f-rescisao-pensao-fgts" value="0" min="0" step="0.01" oninput="calc()">
+  </div>
+</div>
+    </div>
+</div>    
+
+<!-- BASE DE CÁLCULO -->
+<div class="form-section section-base">
+  <div class="sec-title">
+    <div class="sec-title-left">
+      <span class="sec-icon">
+        <svg class="ico"><use href="#i-gear"/></svg>
+      </span>
+      <span class="sec-title-text">Base de Cálculo</span>
+    </div>
+    <button type="button" class="sec-collapse-btn" onclick="toggleSection(this)">
+      Recolher
+    </button>
+  </div>
+
+  <div class="card fg">
+    <div class="fg fg3">
+      <div class="field">
+        <label>Salário Base (R$)</label>
+        <input type="text" id="f-sal" placeholder="R$ 3.500,00" inputmode="decimal" onfocus="prepareCurrencyField(this)" oninput="calc()" onblur="formatCurrencyField(this);calc()">
+      </div>
+
+      <div class="field ocultar-no-decimo">
+        <label>Dias Trabalhados</label>
+        <input type="number" id="f-dias" placeholder="28" min="1" max="31" oninput="calc()">
+      </div>
+
+      <div class="field ocultar-no-decimo">
+        <label>Dias no Mês</label>
+        <input type="number" id="f-diasmes" placeholder="28" min="28" max="31" oninput="calc()">
+        <div class="field-hint">Auto pelo mês selecionado</div>
+      </div>
+    </div>
+
+    <div class="fg fg2 ocultar-no-decimo" style="margin-top:.5rem">
+      <div class="field">
+        <label>Dias Úteis (HE)</label>
+        <input type="number" id="f-diasuteis" placeholder="24" min="0" max="31" oninput="calc()">
+        <div class="field-hint">Usado em fórmulas como <code>diasUteis</code></div>
+      </div>
+
+      <div class="field">
+        <label>Dias DSR (HE)</label>
+        <input type="number" id="f-diasdsr" placeholder="6" min="0" max="31" oninput="calc()">
+        <div class="field-hint">Usado em fórmulas como <code>diasDSR</code></div>
+      </div>
+    </div>
+
+    <div class="fg fg3 ocultar-no-decimo" style="margin-top:.5rem">
+      <div class="field">
+        <label>Salário/Dia (R$)</label>
+        <input type="text" id="f-saldia" class="calc" readonly>
+      </div>
+
+      <div class="field">
+        <label>Salário/Hora (R$)</label>
+        <input type="text" id="f-salhora" class="calc" readonly>
+      </div>
+
+      <div class="field">
+        <label>Valor Dias Trabalhados</label>
+        <input type="text" id="f-valdias" class="calc" readonly>
+      </div>
+    </div>
+
+    <div class="fg fg3 ferias-extra-fields" id="ferias-base-extra-fields" style="display:none;grid-column:1/-1;margin-top:.5rem">
+      <div class="field">
+        <label>Faltas não justificadas</label>
+        <input type="number" id="f-ferias-faltas" min="0" step="1" placeholder="0" oninput="resetFeriasRangePickerLimit()">
+      </div>
+
+      <div class="field">
+        <label>Média Horas (R$)</label>
+        <input type="text" id="f-ferias-media-horas" inputmode="decimal" placeholder="R$ 0,00" onfocus="prepareCurrencyField(this)" oninput="calc()" onblur="formatCurrencyField(this);calc()">
+      </div>
+
+      <div class="field">
+        <label>Média Valores (R$)</label>
+        <input type="text" id="f-ferias-media-valores" inputmode="decimal" placeholder="R$ 0,00" onfocus="prepareCurrencyField(this)" oninput="calc()" onblur="formatCurrencyField(this);calc()">
+      </div>
+
+      <div class="field">
+        <label>Outras Vantagens (R$)</label>
+        <input type="text" id="f-ferias-outras" inputmode="decimal" placeholder="R$ 0,00" onfocus="prepareCurrencyField(this)" oninput="calc()" onblur="formatCurrencyField(this);calc()">
+      </div>
+
+
+      <div class="field">
+        <label>Salário Família (R$)</label>
+        <input type="text" id="f-ferias-sal-familia" inputmode="decimal" placeholder="R$ 0,00" onfocus="prepareCurrencyField(this)" oninput="calc()" onblur="formatCurrencyField(this);calc()">
+      </div>
+      
+        <div class="field" style="grid-column:1/-1">
+      <label class="ferias-check-label">
+        <input type="checkbox" id="f-ferias-descontar-inss" checked onchange="calc()">
+        <span>Descontar Previdência / INSS nas férias</span>
+      </label>
+      <div class="field-hint">Desmarque para não descontar INSS neste recibo de férias.</div>
+    </div>
+
+    <div class="field" style="grid-column:1/-1">
+      <label class="ferias-check-label">
+        <input type="checkbox" id="f-ferias-descontar-irrf" checked onchange="calc()">
+        <span>Descontar IRRF nas férias</span>
+      </label>
+      <div class="field-hint">Desmarque para não descontar IRRF neste recibo de férias.</div>
+    </div>
+      
+    </div>
+  </div>
+</div>
+ 
+  <!-- VERBAS -->
+  <div class="form-section section-verbas ocultar-no-decimo">
+    <div class="sec-title">
+  <div class="sec-title-left">
+    <span class="sec-icon">
+      <svg class="ico"><use href="#i-plus"/></svg>
+    </span>
+    <span class="sec-title-text">Verbas / Lançamentos</span>
+  </div>
+  <button type="button" class="sec-collapse-btn" onclick="toggleSection(this)">
+    Recolher
+  </button>
+</div>
+    <div class="card">
+      <div class="verbas-header">
+        <span>Código</span><span>Descrição</span><span>Referência</span>
+        <span>Vencimentos</span><span>Descontos</span><span></span><span></span>
+      </div>
+      <div id="verbas-list"></div>
+
+      <div style="display:flex;gap:.5rem;margin-top:.6rem;flex-wrap:wrap;">
+        <button class="btn-add-verba" onclick="addVerba('venc')" style="flex:1">+ Vencimento</button>
+        <button class="btn-add-verba" onclick="addVerba('desc')" style="flex:1;border-color:#ffb0a8;color:var(--red)">+ Desconto</button>
+      </div>
+
+      <!-- Lançamentos rápidos -->
+      <div style="margin-top:.75rem;padding-top:.75rem;border-top:1px dashed var(--border);">
+        <div style="font-size:.65rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin-bottom:.5rem;">Adicionar rapidamente:</div>
+        <div class="hcbtns-quick quick-rubricas-grid">
+          <!-- preenchido dinamicamente por renderQuickAddButtons() -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OPCIONAIS: INSS/FGTS/IRRF -->
+  <div class="form-section section-encargos" id="sec-encargos">
+   <div class="sec-title">
+  <div class="sec-title-left">
+    <span class="sec-icon">
+      <svg class="ico"><use href="#i-shield"/></svg>
+    </span>
+    <span class="sec-title-text">Encargos</span>
+  </div>
+  <button type="button" class="sec-collapse-btn" onclick="toggleSection(this)">
+    Recolher
+  </button>
+</div>
+    <div class="card">
+      <button type="button" class="toggle-row" id="toggle-inss" aria-controls="tc-inss" aria-expanded="false" onclick="toggleEnc('inss')">
+        <span class="toggle-label">INSS</span>
+        <span class="toggle-badge off" id="badge-inss">Desativado</span>
+      </button>
+      <div class="toggle-content" id="tc-inss">
+        <div class="fg" style="margin-top:.5rem;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.75rem">
+          <div class="field">
+            <label>Alíquota INSS (%)</label>
+            <input type="text" id="f-inss-aliq" class="calc" placeholder="Auto" readonly>
+          </div>
+          <div class="field enc-geral">
+            <label>INSS Manual (R$)</label>
+            <input type="number" id="f-inss-manual" placeholder="Opcional" step="0.01" oninput="calc()">
+            <div class="field-hint">Se preenchido, substitui o cálculo por alíquota</div>
+          </div>
+          <div class="field">
+            <label>Valor INSS (R$)</label>
+            <input type="text" id="f-inss-val" class="calc" readonly>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="toggle-row" id="toggle-fgts" aria-controls="tc-fgts" aria-expanded="false" onclick="toggleEnc('fgts')" style="margin-top:.5rem">
+        <span class="toggle-label">FGTS</span>
+        <span class="toggle-badge off" id="badge-fgts">Desativado</span>
+      </button>
+      <div class="toggle-content" id="tc-fgts">
+        <div class="fg" style="margin-top:.5rem;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.75rem">
+          <div class="field enc-decimo">
+            <label for="f-decimo-fgts">Alíquota do FGTS</label>
+            <select id="f-decimo-fgts" onchange="calc()">
+              <option value="8">8% — padrão</option>
+              <option value="2">2% — aprendiz</option>
+            </select>
+          </div>
+          <div class="field enc-geral">
+            <label>Base FGTS (R$)</label>
+            <input type="number" id="f-fgts-base" placeholder="Auto" step="0.01" oninput="calc()">
+            <div class="field-hint">Deixe vazio para usar total de vencimentos</div>
+          </div>
+          <div class="field">
+            <label>FGTS (R$)</label>
+            <input type="text" id="f-fgts-val" class="calc" readonly>
+            <div class="field-hint enc-geral">8% sobre a base</div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="toggle-row" id="toggle-irrf" aria-controls="tc-irrf" aria-expanded="false" onclick="toggleEnc('irrf')" style="margin-top:.5rem">
+        <span class="toggle-label">IRRF</span>
+        <span class="toggle-badge off" id="badge-irrf">Desativado</span>
+      </button>
+      <div class="toggle-content" id="tc-irrf">
+        <div class="fg fg2" style="margin-top:.5rem">
+          <div class="field enc-geral">
+            <label>Base IRRF (R$)</label>
+            <input type="number" id="f-irrf-base" placeholder="Auto" step="0.01" oninput="calc()">
+            <div class="field-hint">Auto = Base tributável - maior dedução entre simplificado e (INSS + dependentes)</div>
+          </div>
+          <div class="field">
+            <label>Faixa (%)</label>
+            <input type="text" id="f-irrf-faixa" class="calc" readonly>
+          </div>
+        </div>
+        <div class="fg" style="margin-top:.5rem;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.75rem">
+          <div class="field enc-decimo">
+            <label for="f-decimo-dependentes">Dependentes (IRRF)</label>
+            <input type="number" id="f-decimo-dependentes" min="0" step="1" placeholder="0" oninput="calc()">
+          </div>
+          <div class="field enc-geral">
+            <label>Dependentes (IRRF)</label>
+            <input type="number" id="f-irrf-dependentes" min="0" step="1" placeholder="0" oninput="calc()">
+          </div>
+          <div class="field">
+            <label>Dedução Base IRRF (R$)</label>
+            <input type="text" id="f-irrf-deducao" class="calc" readonly>
+          </div>
+          <div class="field">
+            <label>Valor IRRF (R$)</label>
+            <input type="text" id="f-irrf-val" class="calc" readonly>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+
+ <div class="action-bar">
+  <button class="abtn outline" onclick="novoRecibo()">Limpar</button>
+  <button class="abtn secondary" onclick="salvar()"><svg class="ico"><use href="#i-save"/></svg> Salvar</button>
+  <button class="abtn primary" onclick="gerarPDF()"><svg class="ico"><use href="#i-download"/></svg> PDF</button>
+</div>
+
+  
+</div><!-- /form-side -->
+  
+<!-- ── PREVIEW ── -->
+<div class="preview-side">
+  <div class="preview-toolbar">
+    <span class="preview-label">Pré-visualização</span>
+    <div class="preview-actions">
+      <button class="btn-preview secondary" onclick="salvar()"><svg class="ico"><use href="#i-save"/></svg> Salvar</button>
+      <button class="btn-preview ghost" onclick="novoRecibo()"><svg class="ico"><use href="#i-clear"/></svg> Limpar</button>
+      <button class="btn-preview primary" onclick="gerarPDF()"><svg class="ico"><use href="#i-download"/></svg> Baixar PDF</button>
+      <div class="pdf-extra-options pdf-ferias-extra-options">
+      <label class="pdf-extra-check">
+        <input type="checkbox" id="f-ferias-pdf-aviso" checked onchange="feriasPreviewIndex = 0; calc();">
+        <span>Aviso de Férias</span>
+      </label>
+    
+      <label class="pdf-extra-check">
+        <input type="checkbox" id="f-ferias-pdf-solicitacao-abono" onchange="feriasPreviewIndex = 0; calc();">
+        <span>Solicitação de Abono</span>
+      </label>
+    </div>
+    </div>
+  </div>
+
+  <div id="ferias-preview-pager" class="ferias-preview-pager" style="display:none">
+    <button type="button" class="ferias-preview-nav" onclick="mudarPreviewFerias(-1)">
+      ‹
+    </button>
+  
+    <div class="ferias-preview-info">
+      <strong id="ferias-preview-count">1/1</strong>
+      <span id="ferias-preview-title">Aviso/Recibo de Férias</span>
+    </div>
+  
+    <button type="button" class="ferias-preview-nav" onclick="mudarPreviewFerias(1)">
+      ›
+    </button>
+  </div>
+  
+  <div class="recibo-doc" id="recibo-doc"></div>
+
+  <!-- TOTAIS -->
+  <div class="form-section section-totais">
+    <div class="sec-title">
+  <div class="sec-title-left">
+    <span class="sec-icon sec-icon-muted">
+      <svg class="ico"><use href="#i-gear"/></svg>
+    </span>
+    <span class="sec-title-text">Totais</span>
+  </div>
+  <button type="button" class="sec-collapse-btn" onclick="toggleSection(this)">
+    Recolher
+  </button>
+</div>
+    <div class="card">
+      <div class="totals-grid">
+        <div class="total-box green">
+          <label>Total Vencimentos</label>
+          <div class="val" id="t-venc">R$ 0,00</div>
+        </div>
+        <div class="total-box red">
+          <label>Total Descontos</label>
+          <div class="val" id="t-desc">R$ 0,00</div>
+        </div>
+        <div class="total-box highlight" style="grid-column:span 2">
+          <label>Valor Líquido</label>
+          <div class="val" id="t-liq">R$ 0,00</div>
+        </div>
+        <div class="total-box">
+          <label>Sal. Base</label>
+          <div class="val" id="t-salbase">R$ 0,00</div>
+        </div>
+        <div class="total-box">
+          <label>Sal. Contr. INSS</label>
+          <div class="val" id="t-salinss">R$ 0,00</div>
+        </div>
+        <div class="total-box">
+          <label>Base Cálc. FGTS</label>
+          <div class="val" id="t-basefgts">R$ 0,00</div>
+        </div>
+        <div class="total-box">
+          <label>FGTS do Mês</label>
+          <div class="val" id="t-fgts">R$ 0,00</div>
+        </div>
+        <div class="total-box">
+          <label>Base Cálc. IRRF</label>
+          <div class="val" id="t-baseirrf">R$ 0,00</div>
+        </div>
+        <div class="total-box">
+          <label>Faixa IRRF</label>
+          <div class="val" id="t-faixairrf">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-section section-memoria">
+    <div class="sec-title">
+      <div class="sec-title-left">
+        <span class="sec-icon">
+          <svg class="ico"><use href="#i-gear"/></svg>
+        </span>
+        <span class="sec-title-text">Memória de Cálculo</span>
+      </div>
+      <button type="button" class="sec-collapse-btn" onclick="toggleSection(this)"
+              aria-expanded="true" aria-controls="memoria-calculo-log">
+        Recolher
+      </button>
+    </div>
+    <div class="card" id="memoria-calculo-log"></div>
+  </div>
+</div>
+
+</div><!-- /workspace -->
+</div><!-- /pg-main -->
+
+<!-- HOLIDAYS -->
+<div id="pg-feriados" class="fer-page" style="display:none">
+  <div class="fer-header">
+    <div class="fer-title">Feriados</div>
+    <button class="fer-back-btn" onclick="showMain()"><svg class="ico"><use href="#i-back"/></svg> Voltar</button>
+  </div>
+
+  <div class="fer-card">
+    <div class="fer-card-label">Cadastrar feriado</div>
+    <div class="fer-grid fer-grid-top">
+      <div class="field fer-field">
+        <label>Contexto</label>
+        <select id="fer-scope" onchange="renderFeriadosPage()">
+          <option value="global">Geral (todos)</option>
+          <option value="cidade">Por cidade</option>
+          <option value="empresa">Por empresa</option>
+        </select>
+      </div>
+      <div class="field fer-field" id="fer-cidade-wrap" style="display:none">
+        <label>Cidade</label>
+        <select id="fer-cidade" onchange="renderFeriadosPage()">
+          <option value="">Selecione a cidade</option>
+        </select>
+      </div>
+      <div class="field fer-field" id="fer-empresa-wrap" style="display:none">
+        <label>Empresa</label>
+        <select id="fer-empresa" onchange="renderFeriadosPage()"></select>
+      </div>
+    </div>
+    <div class="fer-grid fer-grid-bottom">
+      <div class="field fer-field">
+        <label>Data</label>
+        <input type="date" id="fer-data">
+      </div>
+      <div class="field fer-field">
+        <label>Descrição</label>
+        <input id="fer-desc" placeholder="Ex: Tiradentes / Carnaval / Municipal">
+      </div>
+      <button class="fer-add-btn" onclick="addFeriado()">+ Adicionar</button>
+    </div>
+  </div>
+
+  <div class="fer-card">
+    <div class="fer-list-head">
+      <div>Feriados cadastrados — <span id="fer-context-label">Geral</span></div>
+      <span class="fer-badge" id="fer-count-badge">0 feriados</span>
+    </div>
+    <div id="feriados-list" class="fer-list"></div>
+    <div class="fer-note">Os feriados impactam o cálculo automático de Dias Úteis e Dias DSR da competência selecionada.</div>
+  </div>
+
+  <div class="fer-edit-modal" id="fer-edit-modal" style="display:none" onclick="if(event.target===this)cancelarEdicaoFeriado()">
+    <div class="fer-edit-card" id="fer-edit-card">
+      <div class="fer-edit-title">Editar feriado</div>
+      <div class="field fer-field">
+        <label>Data</label>
+        <input type="date" id="fer-edit-data">
+      </div>
+      <div class="field fer-field">
+        <label>Descrição</label>
+        <input id="fer-edit-desc" placeholder="Descrição do feriado">
+      </div>
+      <div class="fer-edit-actions">
+        <button class="fer-edit-btn fer-edit-save" onclick="salvarEdicaoFeriado()">Salvar</button>
+        <button class="fer-edit-btn fer-edit-cancel" onclick="cancelarEdicaoFeriado()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section id="pg-adiantamentos" class="lote-page" hidden aria-labelledby="lote-titulo">
+  <div class="lote-header">
+    <div>
+      <h1 id="lote-titulo" tabindex="-1">Adiantamentos em lote</h1>
+      <p>Emita os recibos e a relação de líquidos de cada empresa.</p>
+    </div>
+    <div class="lote-actions">
+      <button class="lote-btn" type="button" id="lote-importar">Importar cadastro</button>
+      <input id="lote-arquivo" type="file" accept=".json,application/json" hidden>
+      <button class="lote-btn" id="lote-gerenciar" type="button" aria-pressed="false" hidden>Gerenciar funcionários</button>
+    </div>
+  </div>
+  <div id="lote-status" class="lote-status" role="status" hidden></div>
+  <div id="lote-vazio" class="lote-card">
+    Importe o arquivo <strong>Cadastro-adiantamentos-Jaguar.json</strong> para começar.
+  </div>
+  <div id="lote-painel" hidden>
+    <div class="lote-card lote-bar">
+      <label>Competência <input id="lote-competencia" type="month" required></label>
+      <div class="lote-totais" id="lote-totais" aria-live="polite"></div>
+      <div class="lote-actions">
+        <button class="lote-btn lote-primary" type="button" id="lote-gerar">Gerar recibos</button>
+      </div>
+    </div>
+    <div id="lote-empresas"></div>
+    <div id="lote-resultados" class="lote-card" hidden></div>
+  </div>
+</section>
+
+<dialog id="lote-editor" class="lote-editor" aria-labelledby="lote-editor-titulo">
+  <form id="lote-form">
+    <h2 id="lote-editor-titulo">Funcionário</h2>
+    <div class="lote-form-grid">
+      <label>Código<input name="code" required maxlength="24"></label>
+      <label class="lote-span2">Nome<input name="name" required maxlength="180"></label>
+      <label class="lote-span2">Cargo<input name="role" maxlength="120"></label>
+      <label>Admissão<input name="start" type="date"></label>
+      <label>CBO<input name="cbo" maxlength="12"></label>
+      <label>Departamento<input name="department" maxlength="24"></label>
+      <label>Filial<input name="branch" maxlength="24"></label>
+      <label>Salário base (R$)<input name="salary" type="text" inputmode="decimal" required></label>
+      <label>Valor padrão (R$)<input name="amount" type="text" inputmode="decimal" required></label>
+      <label class="lote-inline"><input type="checkbox" name="enabled"> Habilitado para emissão</label>
+    </div>
+    <p id="lote-editor-erro" class="lote-editor-erro" role="alert" hidden></p>
+    <div class="lote-actions">
+      <button class="lote-btn" type="button" id="lote-editor-cancelar">Cancelar</button>
+      <button class="lote-btn lote-primary" type="submit">Salvar funcionário</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- HISTORY -->
+<div id="pg-hist">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem">
+    <div style="font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:800">Histórico de Recibos</div>
+      <button class="hbtn solid" onclick="novoRecibo();showMain()"><svg class="ico"><use href="#i-plus"/></svg> Novo Recibo</button>
+  </div>
+  <section id="lote-historico" class="lote-card" hidden aria-label="Histórico de adiantamentos em lote"></section>
+  <div class="hist-grid" id="hist-grid"></div>
+</div>
+
+<!-- CONFIG PAGE -->
+<div id="pg-config">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+    <div style="font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:800"><svg class="ico"><use href="#i-gear"/></svg> Configuração de Fórmulas</div>
+    <div style="display:flex;gap:.5rem">
+      <button class="hbtn ghost" style="background:var(--ink);color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.2)" onclick="showSenhaTab()"><svg class="ico"><use href="#i-lock"/></svg> Alterar Senha</button>
+      <button class="hbtn solid" onclick="showMain_config()"><svg class="ico"><use href="#i-back"/></svg> Voltar</button>
+    </div>
+  </div>
+
+  <div class="config-grid">
+
+    <!-- VERBAS PADRÃO -->
+    <div class="config-card config-full">
+      <div class="config-card-title">
+        Verbas Cadastradas
+        <button class="btn-add-config" style="width:auto;padding:.35rem 1rem" onclick="addConfigVerba()">+ Nova Verba</button>
+      </div>
+      <div class="formula-hint formula-vars-hint" style="line-height:1.5;background:#f3f6ff;border:1px solid #dbe7ff;padding:.45rem .55rem;border-radius:6px">
+        <b style="color:var(--accent)">Variáveis de fórmula:</b>
+        <div class="formula-vars-list">
+          <span class="formula-var-pill">sal</span>
+          <span class="formula-var-pill">salHora</span>
+          <span class="formula-var-pill">salDia</span>
+          <span class="formula-var-pill">ref</span>
+          <span class="formula-var-pill">diasTrab</span>
+          <span class="formula-var-pill">diasMes</span>
+          <span class="formula-var-pill">diasUteis</span>
+          <span class="formula-var-pill">diasDSR</span>
+          <span class="formula-var-pill">totalHE</span>
+        </div>
+        <div style="margin-top:.2rem">Para incluir uma nova rubrica (ex.: HE 60%) no DSR, marque <b>Compõe HE/DSR</b>. Use <b>Compõe IRRF</b> para controlar a base do imposto.</div>
+      </div>
+      <div class="config-table-wrap">
+      <table class="config-table config-verbas-table" style="margin-top:.75rem">
+        <thead><tr>
+          <th style="width:42px"></th>
+          <th style="width:60px">Código</th>
+          <th>Descrição</th>
+          <th style="width:80px">Tipo</th>
+          <th style="width:80px">Ref.</th>
+          <th style="width:95px">Compõe HE/DSR</th>
+          <th style="width:85px">Compõe IRRF</th>
+          <th style="width:85px">Compõe INSS</th>
+          <th style="width:85px">Compõe FGTS</th>
+          <th>Fórmula (Vencimento)</th>
+          <th>Fórmula (Desconto)</th>
+          <th style="width:30px"></th>
+        </tr></thead>
+        <tbody id="config-verbas-body"></tbody>
+      </table>
+      </div>
+    </div>
+
+    <!-- PARÂMETROS GERAIS -->
+    <div class="config-card">
+      <div class="config-card-title">Parâmetros Gerais</div>
+      <table class="config-table">
+        <tbody>
+          <tr><td style="color:var(--ink2);font-size:.78rem">Horas mensais (divisor hora)</td><td><input type="number" id="cfg-horas-mes" value="220" oninput="saveConfig()"></td></tr>
+          <tr><td style="color:var(--ink2);font-size:.78rem">Multiplicador HE 50%</td><td><input type="number" id="cfg-he50-mult" value="1.5" step="0.01" oninput="saveConfig()"></td></tr>
+          <tr><td style="color:var(--ink2);font-size:.78rem">Multiplicador HE 100%</td><td><input type="number" id="cfg-he100-mult" value="2.0" step="0.01" oninput="saveConfig()"></td></tr>
+          <tr><td style="color:var(--ink2);font-size:.78rem">Alíquota FGTS (%)</td><td><input type="number" id="cfg-fgts-aliq" value="8" step="0.01" oninput="saveConfig()"></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- BOTÕES RÁPIDOS -->
+    <div class="config-card">
+      <div class="config-card-title">Botões Rápidos</div>
+      <div class="formula-hint" style="margin-bottom:.5rem">Verbas que aparecem como atalho no formulário</div>
+      <div id="config-quick-list" style="display:flex;flex-direction:column;gap:.4rem;"></div>
+    </div>
+
+    <!-- TABELA INSS 2026 -->
+    <div class="config-card">
+      <div class="config-card-title">Tabela INSS 2026 <span class="config-formula">progressiva</span></div>
+      <table class="config-table">
+        <thead><tr>
+          <th>Faixa Salarial</th>
+          <th style="width:80px;text-align:right">Alíquota</th>
+          <th style="width:110px;text-align:right">Parcela a Deduzir</th>
+        </tr></thead>
+        <tbody>
+          <tr><td>Até R$ 1.621,00</td><td style="text-align:right"><span class="config-badge venc">7,5%</span></td><td style="text-align:right;font-family:'Inconsolata',monospace">—</td></tr>
+          <tr><td>De R$ 1.621,01 até R$ 2.902,84</td><td style="text-align:right"><span class="config-badge venc">9%</span></td><td style="text-align:right;font-family:'Inconsolata',monospace">R$ 24,32</td></tr>
+          <tr><td>De R$ 2.902,85 até R$ 4.354,27</td><td style="text-align:right"><span class="config-badge venc">12%</span></td><td style="text-align:right;font-family:'Inconsolata',monospace">R$ 111,48</td></tr>
+          <tr><td>De R$ 4.354,28 até R$ 8.475,55</td><td style="text-align:right"><span class="config-badge venc">14%</span></td><td style="text-align:right;font-family:'Inconsolata',monospace">R$ 198,59</td></tr>
+        </tbody>
+      </table>
+      <div class="formula-hint" style="margin-top:.5rem">Teto do INSS 2026: R$ 8.475,55 · Máximo: R$ 988,09 · Mínimo: R$ 121,58</div>
+    </div>
+
+    <!-- TABELA IRRF 2026 -->
+    <div class="config-card">
+      <div class="config-card-title">Tabela IRRF 2026 <span class="config-formula">progressiva</span></div>
+      <table class="config-table">
+        <thead><tr>
+          <th>Base de Cálculo</th>
+          <th style="width:70px;text-align:right">Alíquota</th>
+          <th style="width:100px;text-align:right">Dedução</th>
+        </tr></thead>
+        <tbody>
+          <tr><td>Até R$ 2.428,80</td><td style="text-align:right"><span class="config-badge venc">Isento</span></td><td style="text-align:right;font-family:'Inconsolata',monospace">—</td></tr>
+          <tr><td>De R$ 2.428,81 até R$ 2.826,65</td><td style="text-align:right"><span class="config-badge venc">7,5%</span></td><td style="text-align:right;font-family:'Inconsolata',monospace">R$ 182,16</td></tr>
+          <tr><td>De R$ 2.826,66 até R$ 3.751,05</td><td style="text-align:right"><span class="config-badge venc">15%</span></td><td style="text-align:right;font-family:'Inconsolata',monospace">R$ 394,16</td></tr>
+          <tr><td>De R$ 3.751,06 até R$ 4.664,68</td><td style="text-align:right"><span class="config-badge venc">22,5%</span></td><td style="text-align:right;font-family:'Inconsolata',monospace">R$ 675,49</td></tr>
+          <tr><td>Acima de R$ 4.664,68</td><td style="text-align:right"><span class="config-badge desc">27,5%</span></td><td style="text-align:right;font-family:'Inconsolata',monospace">R$ 908,73</td></tr>
+        </tbody>
+      </table>
+      <div class="formula-hint" style="margin-top:.5rem">
+        Rendimentos tributáveis até R$ 5.000,00 possuem redução para zerar o imposto (limite de redução: R$ 312,89). De R$ 5.000,01 até R$ 7.350,00, a redução é decrescente linear até zerar.
+        <div style="margin-top:.2rem">
+          <b>Fórmula usada na redução:</b>
+          <code>redução = 978,62 - (0,133145 × base IRRF)</code> ·
+          <code>IRRF_final = IRRF_base - redução</code>.
+        </div>
+        <div style="margin-top:.2rem">Dedução por dependente: R$ 189,59 · Limite mensal do desconto simplificado: R$ 607,20 · Rendimentos previdenciários isentos (65+): R$ 1.903,98.</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ALTERAR SENHA PAGE -->
+<div id="pg-senha" style="display:none;padding:1.5rem;max-width:680px;margin:0 auto;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+    <div style="font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:800"><svg class="ico"><use href="#i-lock"/></svg> Alterar Senha</div>
+    <button class="hbtn solid" onclick="showMain()"><svg class="ico"><use href="#i-back"/></svg> Voltar</button>
+  </div>
+  <div class="card" style="padding:1rem">
+    <div class="fg" style="display:grid;gap:.75rem">
+      <div class="field">
+        <label>Senha atual</label>
+        <input type="password" id="senha-atual" placeholder="Digite a senha atual">
+      </div>
+      <div class="field">
+        <label>Nova senha</label>
+        <input type="password" id="senha-nova" placeholder="Digite a nova senha">
+      </div>
+      <div class="field">
+        <label>Confirmar nova senha</label>
+        <input type="password" id="senha-confirma" placeholder="Confirme a nova senha">
+      </div>
+      <div style="display:flex;gap:.5rem;margin-top:.25rem">
+        <button class="abtn primary" onclick="salvarNovaSenha()">Salvar senha</button>
+        <button class="abtn outline" onclick="showMain()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<dialog id="tour-recibos" class="tour-recibos" aria-labelledby="tour-recibos-titulo" aria-describedby="tour-recibos-texto"
+        oncancel="event.preventDefault(); fecharTourRecibos()">
+  <div id="tour-recibos-destaque" class="tour-recibos-destaque" aria-hidden="true"></div>
+  <div id="tour-recibos-painel" class="tour-recibos-painel">
+    <p id="tour-recibos-passo" class="tour-recibos-passo"></p>
+    <h2 id="tour-recibos-titulo" tabindex="-1"></h2>
+    <p id="tour-recibos-texto"></p>
+    <div class="tour-recibos-navegacao">
+      <button class="abtn outline" type="button" id="tour-recibos-voltar" onclick="moverTourRecibos(-1)">Voltar</button>
+      <button class="abtn primary" type="button" id="tour-recibos-avancar" onclick="moverTourRecibos(1)">Próximo</button>
+    </div>
+    <div class="tour-recibos-saida">
+      <button type="button" onclick="fecharTourRecibos()">Pular tour</button>
+      <button type="button" onclick="fecharTourRecibos(true)">Não exibir novamente</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js?v=20261207-adiantamentos"></script>
+<script src="adiantamentos.js?v=1"></script>
+
+</body>
+</html>

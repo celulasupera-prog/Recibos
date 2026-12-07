@@ -1,0 +1,35 @@
+Emissor Jaguar | Adiantamentos em lote
+
+A pasta Emissor contém a versão atualizada do sistema. O pacote usa como base
+a versão com o login animado mais recente disponível. Os arquivos de estilo e
+as imagens já existentes acompanham a atualização.
+
+Para atualizar uma instalação baseada nessa versão, copie index.html e app.js
+da pasta Emissor para a pasta atual do sistema. Adicione também adiantamentos.js
+e adiantamentos.css à mesma pasta. Para um teste isolado, use a pasta Emissor
+completa em um servidor web.
+
+Após entrar no sistema, abra Adiantamentos em lote e clique em Importar cadastro.
+Selecione Cadastro-adiantamentos-Jaguar.json. Esse arquivo contém os dados
+internos das quatro empresas. Guarde-o fora da pasta publicada do site.
+
+A importação é feita uma vez por conta e navegador. O cadastro, os ajustes por
+competência e o histórico dos lotes ficam gravados nesse navegador. O histórico
+de recibos individuais continua usando a estrutura que o sistema já tinha.
+
+Uso mensal
+1. Selecione a competência.
+2. Confira as empresas, os funcionários e os valores. A coluna Valor na
+   competência vale para o mês selecionado. Para mudanças permanentes, use
+   Gerenciar funcionários.
+3. Clique em Gerar recibos. Cada empresa com registros emitidos terá os botões
+   Recibos e Relação de Líquidos, com um PDF separado para cada documento.
+   Baixar todos (ZIP) reúne os PDFs das empresas selecionadas.
+
+O histórico permite baixar os documentos novamente. Para ajustar um
+adiantamento emitido, abra a competência, expanda a empresa e use Corrigir
+valor no funcionário. Depois, baixe os dois PDFs atualizados da empresa.
+
+A carga inicial foi conferida com a Relação de Líquidos de novembro/2026.
+Na JOED, o cadastro inicial usa R$ 400,00 para o código 122, conforme o recibo
+e a relação do mês. A outra linha da BASE repetia o mesmo código por R$ 1.000,00.
