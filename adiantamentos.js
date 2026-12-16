@@ -358,7 +358,8 @@
       controls = `<td><input type="text" inputmode="decimal" aria-label="Valor na competência de ${escHtml(employee.name)}"
           data-field="amount" value="${number(amount)}" ${enabled && validMonth(month.value) ? '' : 'disabled'}></td>
         <td><input type="checkbox" aria-label="Emitir para ${escHtml(employee.name)}" data-field="include"
-          ${checked ? 'checked' : ''} ${enabled && validMonth(month.value) ? '' : 'disabled'}></td>`;
+          ${checked ? 'checked' : ''} ${enabled && validMonth(month.value) ? '' : 'disabled'}>
+          ${enabled && validMonth(month.value) ? '<button class="lote-btn" type="button" data-action="issue-one">Emitir só este</button>' : ''}</td>`;
     }
     return `<tr data-employee="${escHtml(employee.id)}" data-code="${escHtml(employee.code)}"
       data-name="${escHtml(employee.name)}" data-default-amount="${employee.amount}"
@@ -540,6 +541,7 @@
     const employee = company.employees.find(row => row.id === button.closest('[data-employee]')?.dataset.employee);
     const action = button.dataset.action;
     if (action === 'add' || action === 'edit') return openEditor(company, employee);
+    if (action === 'issue-one') return issue({ companyId: company.id, employeeId: employee.id });
     try {
       if (action === 'correct') {
         const issued = companyData(company).issued.employees.find(row => row.id === employee.id);
@@ -650,17 +652,28 @@
     return doc;
   }
 
-  async function issue() {
-    if (!validMonth(month.value) || renderTotals()) return;
+  async function issue(individual) {
+    if (!validMonth(month.value) || (!individual && renderTotals())) return;
     const competence = month.value;
     try {
       if (!jsPDF) throw new Error('O gerador de PDFs não foi carregado. Atualize a página.');
       let count = 0;
       const filesByCompany = new Map();
+      let individualFile;
       if (!await update(next => {
         const batches = (next.issued[competence] ||= {});
-        for (const company of next.companies.filter(row => selected.has(row.id))) {
-          const { pending } = companyData(company, next);
+        for (const company of next.companies.filter(row => individual
+          ? row.id === individual.companyId : selected.has(row.id))) {
+          const data = companyData(company, next);
+          let pending = data.pending;
+          if (individual) {
+            const row = company.employees.find(employee => employee.id === individual.employeeId);
+            const amount = data.overrides[individual.employeeId]?.amount ?? row?.amount;
+            if (!row?.enabled || row.archived || data.issuedIds.has(row.id) || !(amount > 0)) {
+              throw new Error('Informe um valor maior que zero para emitir este recibo.');
+            }
+            pending = [{ ...row, amount, include: true }];
+          }
           if (!pending.length) continue;
           const batch = (batches[company.id] ||= {
             label: company.label, name: company.name, cnpj: company.cnpj, employees: []
@@ -669,6 +682,10 @@
           const files = Object.fromEntries(['receipts', 'summary'].map(kind =>
             [kind, buildDocument(batch, competence, kind)]));
           filesByCompany.set(company.id, files);
+          if (individual) {
+            individualFile = buildDocument({ ...batch, employees: pending }, competence, 'receipts');
+            individualFile.name = individualFile.name.replace(/^Recibos/, 'Recibo individual');
+          }
           count += pending.length;
         }
       })) return;
@@ -678,6 +695,7 @@
       render();
       status(count ? `${count} recibo(s) emitido(s). Os PDFs estão disponíveis abaixo e no Histórico.` :
         'Os recibos desta competência já foram emitidos.');
+      if (individualFile) saveBlob(new Blob([individualFile.bytes], { type: 'application/pdf' }), individualFile.name);
     } catch (error) {
       status(error.message, true);
     }
@@ -728,6 +746,15 @@
         <button type="button" class="lote-btn" data-download="receipts" data-month="${competence}" data-id="${id}">Recibos</button>
         <button type="button" class="lote-btn" data-download="summary" data-month="${competence}" data-id="${id}">Relação de Líquidos</button>
       </div>
+      <details style="flex-basis:100%">
+        <summary>Baixar recibos selecionados</summary>
+        <div class="lote-actions">
+          ${batch.employees.map(employee => `<label>
+            <input type="checkbox" value="${escHtml(employee.id)}"> ${escHtml(employee.name)}
+          </label>`).join('')}
+        </div>
+        <button type="button" class="lote-btn" data-download="subset" data-month="${competence}" data-id="${id}">Baixar selecionados (PDF)</button>
+      </details>
     </div>`).join('')}`;
   }
 
@@ -825,6 +852,15 @@
         const files = rows.flatMap(([, batch]) =>
           ['receipts', 'summary'].map(type => documentFile(batch, competence, type)));
         saveBlob(zipPdfs(files), `Adiantamentos-${periodLabel(competence).replace('/', '-')}.zip`);
+      } else if (kind === 'subset') {
+        const checked = button.closest('details').querySelectorAll('input:checked');
+        const ids = new Set([...checked].map(input => input.value));
+        if (!ids.size) return toast('Selecione pelo menos um funcionário.', 'err');
+        const batch = state.issued[competence][id];
+        const employees = batch.employees.filter(employee => ids.has(String(employee.id)));
+        if (!employees.length) return;
+        const file = buildDocument({ ...batch, employees }, competence, 'receipts');
+        saveBlob(new Blob([file.bytes], { type: 'application/pdf' }), file.name.replace(/^Recibos/, 'Recibos selecionados'));
       } else {
         const file = documentFile(state.issued[competence][id], competence, kind);
         saveBlob(new Blob([file.bytes], { type: 'application/pdf' }), file.name);
@@ -849,7 +885,7 @@
     render();
   });
   byId('lote-editor-cancelar').addEventListener('click', () => editor.close());
-  byId('lote-gerar').addEventListener('click', issue);
+  byId('lote-gerar').addEventListener('click', () => issue());
   byId('lote-limpar').addEventListener('click', clearIssuance);
   month.addEventListener('change', () => { status(''); render(); });
   view.addEventListener('change', renderTotals);

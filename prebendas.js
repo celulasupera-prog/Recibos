@@ -277,12 +277,38 @@
         doc.text(lines, left, y);
         y += lines.length * 5.5 + gap;
       };
-      paragraph(`Recebedor (Pastor/Ministro): ${row.name}`, 1);
-      paragraph(`CPF: ${row.cpf || '____________________'}`, 8);
-      paragraph(`Declaro, para os devidos fins, que recebi da igreja acima identificada, nesta data, a quantia de ${money(row.amount)}, referente à PREBENDA PASTORAL, destinada ao sustento ministerial, conforme os princípios religiosos e estatutários da instituição.`);
+      const paragraphWithBold = (before, bold, after = '', gap = 5) => {
+        let x = left;
+        let space = '';
+        for (const [style, phrase] of [['normal', before], ['bold', bold], ['normal', after]]) {
+          doc.setFont('helvetica', style);
+          for (const word of phrase.split(/( +)/).filter(Boolean)) {
+            if (word.startsWith(' ')) {
+              space = ' ';
+              continue;
+            }
+            let text = (x === left ? '' : space) + word;
+            if (x + doc.getTextWidth(text) > left + 170 && x !== left) {
+              x = left;
+              y += 5.5;
+              text = word;
+            }
+            doc.text(text, x, y);
+            x += doc.getTextWidth(text);
+            space = '';
+          }
+        }
+        doc.setFont('helvetica', 'normal');
+        y += 5.5 + gap;
+      };
+      paragraphWithBold('Recebedor (Pastor/Ministro): ', row.name, '', 1);
+      paragraphWithBold('CPF: ', row.cpf || '____________________', '', 8);
+      paragraphWithBold('Declaro, para os devidos fins, que recebi da igreja acima identificada, nesta data, a quantia de ',
+        money(row.amount).replace(/ /g, '\u00a0'),
+        ', referente à PREBENDA PASTORAL, destinada ao sustento ministerial, conforme os princípios religiosos e estatutários da instituição.');
       paragraph('A presente prebenda não possui natureza salarial, não caracteriza vínculo empregatício, não gera encargos trabalhistas, tampouco se submete às regras da Consolidação das Leis do Trabalho – CLT, tratando-se de auxílio de caráter religioso, vocacional e ministerial.');
       paragraph('O recebedor declara, ainda, estar ciente de suas responsabilidades quanto à declaração e recolhimento de tributos pessoais, quando aplicável, especialmente INSS (como contribuinte individual) e Imposto de Renda Pessoa Física, nos termos da legislação vigente.');
-      paragraph(`Competência: ${period(competence)}`, 1);
+      paragraphWithBold('Competência: ', period(competence), '', 1);
       paragraph(`Data do pagamento: ${printDate(row.paymentDate)}`, 1);
       doc.text('Forma de pagamento:', left, y);
       let x = 67;
